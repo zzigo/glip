@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "libraries": {
+    "piano": {
+      "name": "piano",
+      "manifest": "keys/piano/strudel.json",
+      "sounds": [
+        "piano"
+      ],
+      "description": "Piano roots C1\u2013C8, one recording per octave; nearest root and playback-rate transposition."
+    },
+    "choir": {
+      "name": "choir",
+      "manifest": "vocals/choir/strudel.json",
+      "sounds": [
+        "choir",
+        "choir_f_ah",
+        "choir_f_oh",
+        "choir_f_oo",
+        "choir_m_ah_f",
+        "choir_m_ah_p",
+        "choir_m_ee_f",
+        "choir_m_ee_p",
+        "choir_m_eh_f",
+        "choir_m_eh_p",
+        "choir_m_ih_f",
+        "choir_m_ih_p",
+        "choir_m_mm_p",
+        "choir_m_oh_f",
+        "choir_m_oh_p",
+        "choir_m_oo_f",
+        "choir_m_oo_p",
+        "choir_m_uh_f",
+        "choir_m_uh_p"
+      ],
+      "description": "Sustained choir vowels. choir is the male ah forte bank; choir_m_* and choir_f_* name each voice, vowel and layer.",
+      "fullManifest": "vocals/choir/manifest.json",
+      "player": "vocals/choir/choir.js"
+    },
+    "bandoneon": {
+      "name": "bandoneon",
+      "manifest": "bandoneon/instrument.json",
+      "sounds": [
+        "ban",
+        "bandoneon",
+        "ban_sus_p",
+        "ban_sus_mf",
+        "ban_sus_f",
+        "ban_stacc_p",
+        "ban_stacc_f",
+        "ban_tro",
+        "ban_trw",
+        "ban_trh",
+        "ban_jmp",
+        "ban_rep",
+        "ban_oct",
+        "ban_oct_long",
+        "ban_breath",
+        "ban_btn_l",
+        "ban_btn_r",
+        "ban_blow",
+        "ban_lija",
+        "ban_tacon",
+        "ban_vomito"
+      ],
+      "description": "Bandoneon register sprites with syNo timecoded slices for SUSTAIN, STACC, TREM OCT, WHOLE/HALF TONE TREM, OCTAVE, SALTOS, REP and unpitched mechanical FX."
+    }
+  }
+}

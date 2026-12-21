@@ -1,0 +1,28 @@
+{
+	"v": 1,
+	"id": "p3h13f6hus",
+	"title": "Anotación YouTube mA5MmtXXIhs",
+	"work": "El pájaro de fuego",
+	"composer": "Igor Stravinsky",
+	"year": 1910,
+	"tags": [
+		"contraste",
+		"cuerdas brumosas"
+	],
+	"performer": "Valery Gergiev, Vienna Philaromincs",
+	"notes": "",
+	"source": {
+		"provider": "youtube",
+		"id": "mA5MmtXXIhs",
+		"url": "https://www.youtube.com/watch?v=mA5MmtXXIhs",
+		"aspect": 1.7778,
+		"duration": 58.98
+	},
+	"clip": {
+		"in": 0,
+		"out": null
+	},
+	"shapes": [],
+	"created": "2026-10-05T16:22:56.259Z",
+	"updated": "2026-10-05T16:23:42.065Z"
+}

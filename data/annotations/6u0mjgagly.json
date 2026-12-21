@@ -1,0 +1,25 @@
+{
+	"v": 1,
+	"id": "6u0mjgagly",
+	"title": "Devil's Mill",
+	"work": "",
+	"composer": "",
+	"year": null,
+	"tags": [],
+	"performer": "",
+	"notes": "",
+	"source": {
+		"provider": "youtube",
+		"id": "vTRiKtNz9BI",
+		"url": "https://www.youtube.com/watch?v=vTRiKtNz9BI",
+		"aspect": 1.7778,
+		"duration": 693.8
+	},
+	"clip": {
+		"in": 280.5,
+		"out": 691.4
+	},
+	"shapes": [],
+	"created": "2026-10-07T21:00:55.175Z",
+	"updated": "2026-10-07T21:00:55.175Z"
+}

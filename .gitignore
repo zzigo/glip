@@ -62,3 +62,8 @@ logs/*.log
 .env
 .env.*
 !.env.example
+
+# Sample library audio: binaries live in Wasabi (wasabi:zzttuntref/glip/lib/) and on the VPS, not in git
+lib/**/*.ogg
+lib/**/*.mp3
+lib/**/*.wav

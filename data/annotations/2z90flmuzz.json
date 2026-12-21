@@ -1,0 +1,153 @@
+{
+	"v": 1,
+	"id": "2z90flmuzz",
+	"title": "Rautavaara - Lorca Suite",
+	"work": "Lorca Suite",
+	"composer": "Einojuhani Rautavaara",
+	"year": 1973,
+	"tags": [],
+	"performer": "",
+	"notes": "",
+	"source": {
+		"provider": "youtube",
+		"id": "Df7HrC33rhg",
+		"url": "https://www.youtube.com/watch?v=Df7HrC33rhg",
+		"aspect": 1.7778,
+		"duration": 388
+	},
+	"clip": {
+		"in": 181.9,
+		"out": 195.7
+	},
+	"shapes": [
+		{
+			"id": "28ofonzs",
+			"kind": "text",
+			"t0": 182.1,
+			"t1": 196.6,
+			"color": "#ffd60a",
+			"width": 4,
+			"opacity": 1,
+			"x": 0.1605,
+			"y": 0.1894,
+			"text": "micropolifonia > armonia por nota pedal",
+			"size": 32
+		},
+		{
+			"id": "j88yb55q",
+			"kind": "line",
+			"t0": 183.1,
+			"t1": 191.1,
+			"color": "#bf5af2",
+			"width": 4,
+			"opacity": 0.5,
+			"pts": [
+				[
+					0.234,
+					0.563
+				],
+				[
+					0.381,
+					0.545
+				]
+			]
+		},
+		{
+			"id": "kr95fmzr",
+			"kind": "line",
+			"t0": 183.1,
+			"t1": 191.1,
+			"color": "#bf5af2",
+			"width": 4,
+			"opacity": 0.5,
+			"pts": [
+				[
+					0.382,
+					0.541
+				],
+				[
+					0.537,
+					0.557
+				]
+			]
+		},
+		{
+			"id": "wm7ijzvf",
+			"kind": "line",
+			"t0": 183.1,
+			"t1": 191.1,
+			"color": "#bf5af2",
+			"width": 4,
+			"opacity": 0.5,
+			"pts": [
+				[
+					0.234,
+					0.565
+				],
+				[
+					0.381,
+					0.598
+				]
+			]
+		},
+		{
+			"id": "3ez7m8d8",
+			"kind": "line",
+			"t0": 183.1,
+			"t1": 191.1,
+			"color": "#bf5af2",
+			"width": 4,
+			"opacity": 0.5,
+			"pts": [
+				[
+					0.381,
+					0.598
+				],
+				[
+					0.537,
+					0.559
+				]
+			]
+		},
+		{
+			"id": "yf01jljp",
+			"kind": "line",
+			"t0": 184.4,
+			"t1": 196.6,
+			"color": "#bf5af2",
+			"width": 4,
+			"opacity": 0.5,
+			"pts": [
+				[
+					0.5468,
+					0.5592
+				],
+				[
+					0.8798,
+					0.5632
+				]
+			]
+		},
+		{
+			"id": "7626ufp2",
+			"kind": "arrow",
+			"t0": 190.5,
+			"t1": 196.5,
+			"color": "#ff3b30",
+			"width": 4,
+			"opacity": 0.5,
+			"pts": [
+				[
+					0.59,
+					0.397
+				],
+				[
+					0.869,
+					0.361
+				]
+			]
+		}
+	],
+	"created": "2026-10-04T22:29:50.412Z",
+	"updated": "2026-10-05T11:39:42.478Z"
+}
