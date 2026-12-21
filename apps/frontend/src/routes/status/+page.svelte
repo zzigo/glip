@@ -32,6 +32,61 @@
 		drawn = new Set(r.ok ? await r.json() : []);
 	}
 	const local = (id: string) => id.slice(id.indexOf('.') + 1);
+
+	// Discrete syNo: the multiphonic as its six strongest partials, one sine each, level from amplitude (0–127 → v1–9).
+	const discrete = (it: Mph) => it.partials.slice(0, 6).map((mc, k) => `0s[m ${(mc / 100).toFixed(2).replace(/\.?0+$/, '')}]'${it.duration}v${Math.max(1, Math.round((it.amplitudes[k] / 127) * 9))}`).join('\n');
+	let copied = $state<string | null>(null);
+	async function copy(it: Mph) { await navigator.clipboard.writeText(discrete(it)); copied = it.id; setTimeout(() => (copied = null), 1200); }
+
+	// Global multiphonic search by pitch: every multiphonic library, rows exact / near (octave, 2nd) / the rest.
+	const STEP: Record<string, number> = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 };
+	type Query = { kind: 'pc' | 'n'; values: number[] } | null;
+	function parseQuery(q: string): Query {
+		const t = q.replace(/[[\]]/g, ' ').trim().split(/\s+/).filter(Boolean);
+		if (!t.length) return null;
+		if (t[0] === 'pc') return { kind: 'pc', values: t.slice(1).map(Number).filter((v) => !isNaN(v)).map((v) => ((v % 12) + 12) % 12) };
+		if (t[0] === 'm') return { kind: 'n', values: t.slice(1).map(Number).filter((v) => !isNaN(v)) };
+		const head = t[0].match(/^n(\d)?$/);
+		if (!head) return null;
+		let oct = Number(head[1] ?? 4);
+		const values: number[] = [];
+		for (const w of t.slice(1)) {
+			const m = w.toLowerCase().match(/^([a-g])(#|b)?(-?\d)?([+-]\d+)?$/);
+			if (!m) continue;
+			if (m[3] !== undefined) oct = Number(m[3]);
+			values.push(12 * (oct + 1) + STEP[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + Number(m[4] ?? 0) / 100);
+		}
+		return { kind: 'n', values };
+	}
+	let query = $state(''), all = $state<{ lib: string; it: Mph }[]>([]);
+	async function loadAll() {
+		if (all.length) return;
+		const libs = s.libraries.filter((l) => l.kind === 'multiphonics').map((l) => l.path);
+		for (const lib of libs) { const r = await fetch(`/media/multiphonics/${lib.split('/')[0]}/index.json`); if (r.ok) for (const id of await r.json()) drawnAll.add(`${lib.split('/')[0]}:${id}`); }
+		all = (await Promise.all(libs.map(async (lib) => ((await (await fetch(`/lib/${lib}/multiphonics.json`)).json()).items as Mph[]).map((it) => ({ lib, it }))))).flat();
+	}
+	const drawnAll = new Set<string>();
+	const pc = (x: number) => ((x % 12) + 12) % 12, circ = (a: number, b: number) => { const d = Math.abs(pc(a) - pc(b)); return Math.min(d, 12 - d); };
+	/** Per target, the closest of the six strongest partials: 0 exact, 1 near (another octave or a 2nd away), 2 farther. */
+	function rank(q: NonNullable<Query>, it: Mph): { row: number; dist: number } {
+		const ps = it.partials.slice(0, 6).map((mc) => mc / 100);
+		let row = 0, dist = 0;
+		for (const t of q.values) {
+			const exact = ps.some((p) => (q.kind === 'pc' ? circ(p, t) : Math.abs(p - t)) <= 0.25);
+			const near = ps.some((p) => circ(p, t) <= 0.25 || (q.kind === 'pc' ? circ(p, t) : Math.abs(p - t)) <= 2.25);
+			row = Math.max(row, exact ? 0 : near ? 1 : 2);
+			dist += Math.min(...ps.map((p) => (q.kind === 'pc' ? circ(p, t) : Math.min(Math.abs(p - t), circ(p, t) + 0.5))));
+		}
+		return { row, dist };
+	}
+	const found = $derived.by(() => {
+		const q = parseQuery(query);
+		if (!q || !q.values.length || !all.length) return null;
+		const rows: { lib: string; it: Mph; dist: number }[][] = [[], [], []];
+		for (const x of all) { const r = rank(q, x.it); rows[r.row].push({ ...x, dist: r.dist }); }
+		for (const row of rows) row.sort((a, b) => a.dist - b.dist);
+		return rows;
+	});
 	const NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
 	function pitch(mc: number) {
 		const m = Math.round(mc / 100), c = Math.round(mc - m * 100);
@@ -58,8 +113,26 @@
 
 	let sonova = $state<{ groups: { key: string; name: string[]; glyphs: { cp: string; name: string[]; d: string; box: number[] }[] }[] } | null>(null);
 	let editing = $state(false), saved = $state<string | null>(null);
-	onMount(async () => { sonova = await (await fetch('/media/sonova-palette/palette.json')).json(); });
+	// syNo electronics: each symbol drawn by sco from one syNo line (syno scripts/electro-palette.sh).
+	let electro = $state<{ id: string; group: string; label: string; syno: string }[]>([]);
+	onMount(async () => {
+		sonova = await (await fetch('/media/sonova-palette/palette.json')).json();
+		const r = await fetch('/media/electro-palette/index.json');
+		if (r.ok) electro = await r.json();
+	});
 </script>
+
+{#snippet card(lib: string, it: Mph, isDrawn: boolean)}
+	<div class="card" class:on={playing === it.id}>
+		<button class="play" onclick={() => play(lib, it)} title={`${it.difficulty ?? ''} ${it.dyn.filter(Boolean).join('–')} · ${it.duration}s${it.page ? ' · p. ' + it.page : ''}`}>
+			<b>{it.id}</b>
+			<span>{it.partials.slice(0, 4).map(pitch).join(' ')}</span>
+			<i>{it.dyn.filter(Boolean).join('–')} {it.difficulty ?? ''}</i>
+			{#if isDrawn}<img src={`/media/multiphonics/${lib.split('/')[0]}/${local(it.id)}.png`} alt={`${it.id} en sco`} loading="lazy" />{/if}
+		</button>
+		<button class="copy" onclick={() => copy(it)} title={`copiar syNo discreto (6 parciales):\n${discrete(it)}`} aria-label="copiar syNo discreto">{copied === it.id ? '✓' : '⧉'}</button>
+	</div>
+{/snippet}
 
 <svelte:head><title>glip · estado</title></svelte:head>
 <audio bind:this={audio} onended={() => (playing = null)}></audio>
@@ -80,6 +153,15 @@
 
 	<section id="samples">
 		<h2>Samples</h2>
+		<h3>Multifónicos por altura <span class="dim">· todos los instrumentos</span></h3>
+		<input class="search" placeholder="pc 0 4 7   ·   n4 c e g   ·   n c5 f#6+50" bind:value={query} onfocus={loadAll} aria-label="buscar multifónicos por altura" />
+		<small class="help dim">syNo: <code>pc 0 4 7</code> clases de altura (sin octava, 4.5 = cuarto de tono) · <code>n4 c e g</code> notas desde la octava 4 · <code>n c5 f#6+50</code> octava y cents · <code>m 60 64.5</code> midi. Compara con los 6 parciales más fuertes.</small>
+		{#if found}
+			{#each [['exactos', 0], ['cercanos · otra octava o a una 2ª', 1], ['el resto', 2]] as [title, k]}
+				<h4>{title} <span class="dim">{found[k as number].length}</span></h4>
+				<div class="mph">{#each found[k as number].slice(0, k === 2 ? 48 : 200) as x (x.lib + x.it.id)}{@render card(x.lib, x.it, drawnAll.has(`${x.lib.split('/')[0]}:${local(x.it.id)}`))}{/each}</div>
+			{/each}
+		{/if}
 		<table>
 			<thead><tr><th>biblioteca</th><th>técnica</th><th>autor</th><th class="n">entradas</th><th class="n">archivos</th><th class="n">MB</th><th>formatos</th><th>en syNo</th></tr></thead>
 			<tbody>
@@ -100,14 +182,7 @@
 							<span class="dim">{shown.length} de {items.length}</span>
 							{#if drawn.size}<label class="dim"><input type="checkbox" bind:checked={onlyDrawn} /> solo dibujados en syNo ({drawn.size})</label>{/if}
 							<div class="mph">
-								{#each shown.slice(0, 400) as it (it.id)}
-									<button class:on={playing === it.id} onclick={() => play(l.path, it)} title={`${it.difficulty ?? ''} ${it.dyn.filter(Boolean).join('–')} · ${it.duration}s${it.page ? ' · p. ' + it.page : ''}`}>
-										<b>{it.id}</b>
-										<span>{it.partials.slice(0, 4).map(pitch).join(' ')}</span>
-										<i>{it.dyn.filter(Boolean).join('–')} {it.difficulty ?? ''}</i>
-										{#if drawn.has(local(it.id))}<img src={`${drawnDir}/${local(it.id)}.png`} alt={`${it.id} en sco`} loading="lazy" />{/if}
-									</button>
-								{/each}
+								{#each shown.slice(0, 400) as it (it.id)}{@render card(l.path, it, drawn.has(local(it.id)))}{/each}
 							</div>
 						</td></tr>
 					{/if}
@@ -168,6 +243,10 @@
 				<div class="sonova"><b>{g.name[0]}</b>{#each g.glyphs as x}<span title={`${x.cp} · ${x.name[0]}`}><svg viewBox="{x.box[0] - 80} {x.box[1] - 80} {x.box[2] + 160} {x.box[3] + 160}"><path d={x.d} /></svg><small>{x.name[0]}</small></span>{/each}</div>
 			{/each}
 		{/if}
+		<h3>syNo electronics <span class="dim">· esfera genera, cuadrado procesa, triángulo nivela, satélite modula · dibujado por sco</span></h3>
+		{#each [...new Set(electro.map((e) => e.group))] as g}
+			<div class="electro"><b>{g}</b>{#each electro.filter((e) => e.group === g) as e}<figure title={e.syno}><img src={`/media/electro-palette/${e.id}.png`} alt={e.label} loading="lazy" /><figcaption>{e.label}<code>{e.syno}</code></figcaption></figure>{/each}</div>
+		{/each}
 	</section>
 
 	<section id="editor">
@@ -196,8 +275,12 @@
 	button { font: inherit; border: 1px solid var(--border, #ccc); background: transparent; padding: 3px 10px; cursor: pointer; }
 	input { font: inherit; padding: 4px 8px; border: 1px solid var(--border, #ccc); background: transparent; }
 	.browser td { background: rgba(0, 0, 0, 0.02); }
-	.mph { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px; margin-top: 8px; max-height: 420px; overflow: auto; }
-	.mph button { display: grid; text-align: left; padding: 5px 7px; } .mph button.on { background: var(--text, #111); color: var(--bg, #fff); }
+	.mph { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); align-items: start; gap: 4px; margin-top: 8px; max-height: 420px; overflow: auto; }
+	.card { position: relative; display: grid; border: 1px solid var(--border, #ccc); } .card.on { background: var(--text, #111); color: var(--bg, #fff); }
+	.card .play { display: grid; text-align: left; padding: 5px 7px; border: 0; color: inherit; } .card .copy { position: absolute; top: 2px; right: 2px; padding: 0 5px; border: 0; font-size: 14px; color: inherit; opacity: 0.6; } .card .copy:hover { opacity: 1; }
+	.search { width: 100%; max-width: 520px; } .help { display: block; margin: 4px 0 8px; font-size: 11px; } h4 { font-size: 12px; margin: 12px 0 2px; font-weight: 600; }
+	.electro { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin: 8px 0; } .electro b { width: 100px; font-size: 12px; align-self: center; }
+	.electro figure { margin: 0; width: 170px; display: grid; gap: 2px; } .electro img { width: 100%; height: 70px; object-fit: contain; background: #fff; } .electro figcaption { font-size: 11px; display: grid; } .electro code { font-size: 10px; color: var(--text-dim, #777); }
 	.mph span { font-size: 12px; } .mph img { width: 100%; background: #fff; margin-top: 4px; } .mph i { font-size: 11px; color: var(--text-dim, #777); }
 	.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
 	ul.inline { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; }
