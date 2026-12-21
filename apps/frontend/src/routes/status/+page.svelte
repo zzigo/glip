@@ -20,18 +20,24 @@
 	// Multiphonic browser: one library open at a time, items read from its manifest.
 	type Mph = { id: string; file: string; partials: number[]; amplitudes: number[]; difficulty: string | null; dyn: (string | null)[]; duration: number; page?: number };
 	let open = $state<string | null>(null), items = $state<Mph[]>([]), filter = $state(''), playing = $state<string | null>(null);
+	// Graphics drawn by syNo's sco catalog (scripts/mph-graphics.sh), one PNG per entry it already writes.
+	let drawn = $state<Set<string>>(new Set()), drawnDir = $state(''), onlyDrawn = $state(false);
 	let audio: HTMLAudioElement;
 	async function browse(p: string) {
 		if (open === p) { open = null; return; }
 		open = p;
 		items = (await (await fetch(`/lib/${p}/multiphonics.json`)).json()).items;
+		drawnDir = `/media/multiphonics/${p.split('/')[0]}`;
+		const r = await fetch(`${drawnDir}/index.json`);
+		drawn = new Set(r.ok ? await r.json() : []);
 	}
+	const local = (id: string) => id.slice(id.indexOf('.') + 1);
 	const NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
 	function pitch(mc: number) {
 		const m = Math.round(mc / 100), c = Math.round(mc - m * 100);
 		return `${NAMES[((m % 12) + 12) % 12]}${Math.floor(m / 12) - 1}${c ? (c > 0 ? '+' : '') + c : ''}`;
 	}
-	const shown = $derived(items.filter((i) => !filter || i.id.toLowerCase().includes(filter.toLowerCase()) || i.partials.slice(0, 4).map(pitch).join(' ').includes(filter)));
+	const shown = $derived(items.filter((i) => (!onlyDrawn || drawn.has(local(i.id))) && (!filter || i.id.toLowerCase().includes(filter.toLowerCase()) || i.partials.slice(0, 4).map(pitch).join(' ').includes(filter))));
 	function play(lib: string, it: Mph) {
 		if (playing === it.id) { audio.pause(); playing = null; return; }
 		audio.src = `/lib/${lib}/${it.file}`;
@@ -92,12 +98,14 @@
 						<tr class="browser"><td colspan="8">
 							<input placeholder="filtrar: ob.M322 o una altura (B♭5)" bind:value={filter} />
 							<span class="dim">{shown.length} de {items.length}</span>
+							{#if drawn.size}<label class="dim"><input type="checkbox" bind:checked={onlyDrawn} /> solo dibujados en syNo ({drawn.size})</label>{/if}
 							<div class="mph">
 								{#each shown.slice(0, 400) as it (it.id)}
 									<button class:on={playing === it.id} onclick={() => play(l.path, it)} title={`${it.difficulty ?? ''} ${it.dyn.filter(Boolean).join('–')} · ${it.duration}s${it.page ? ' · p. ' + it.page : ''}`}>
 										<b>{it.id}</b>
 										<span>{it.partials.slice(0, 4).map(pitch).join(' ')}</span>
 										<i>{it.dyn.filter(Boolean).join('–')} {it.difficulty ?? ''}</i>
+										{#if drawn.has(local(it.id))}<img src={`${drawnDir}/${local(it.id)}.png`} alt={`${it.id} en sco`} loading="lazy" />{/if}
 									</button>
 								{/each}
 							</div>
@@ -190,7 +198,7 @@
 	.browser td { background: rgba(0, 0, 0, 0.02); }
 	.mph { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px; margin-top: 8px; max-height: 420px; overflow: auto; }
 	.mph button { display: grid; text-align: left; padding: 5px 7px; } .mph button.on { background: var(--text, #111); color: var(--bg, #fff); }
-	.mph span { font-size: 12px; } .mph i { font-size: 11px; color: var(--text-dim, #777); }
+	.mph span { font-size: 12px; } .mph img { width: 100%; background: #fff; margin-top: 4px; } .mph i { font-size: 11px; color: var(--text-dim, #777); }
 	.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
 	ul.inline { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; }
 	details ul { margin: 4px 0 8px; font-size: 13px; columns: 2; }
