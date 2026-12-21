@@ -1,0 +1,430 @@
+{
+ "generated": "2026-12-21T12:31:14.819Z",
+ "commit": "a3287fd",
+ "date": "2026-12-21",
+ "chapters": [
+  {
+   "num": 1,
+   "title": "Start here",
+   "sections": [
+    "syNo in one page",
+    "Play the text · shortcuts",
+    "Command shortcuts",
+    "Syntax Colors · semantic palette",
+    "Context Help · cursor command in the footer",
+    "Comments · # inline and full line"
+   ]
+  },
+  {
+   "num": 2,
+   "title": "Sound & envelope",
+   "sections": [
+    "Sound atoms",
+    "Continuous controls",
+    "Interpolation",
+    "Control paths · three or more values · all continuous operators",
+    "Control tables · e ADSR · v p i",
+    "Envelope · e0153",
+    "Envelope at cursor · ADSR / T",
+    "Intensity contours",
+    "Open parameters",
+    "FM",
+    "Generator family · @g · harmonic morph and FM",
+    "FM graphs · parallel modulators and frequency skew",
+    "GEN functions · reusable shapes and time warping",
+    "Named values, calls & suffixes",
+    "Samples · Strudel repos, aliases and /samples",
+    "Sample instruments · piano and choir",
+    "Bandoneon · ban · modes, dynamics and unique sounds",
+    "Scrub · positions, stretch, glides and chance",
+    "Modulation · : moves the control to its left",
+    "Microsound · clouds M, grains, windows and periods",
+    "Resonators · j[…] modes and jc[…] combs",
+    "Wavesets · W genomes, Wishart's mutations, lineages",
+    "TABLE modulator · T[ … ] · incremental studies"
+   ]
+  },
+  {
+   "num": 3,
+   "title": "Time",
+   "sections": [
+    "Time · one model · gates, tuplets and cells",
+    "Time · duration, onset and pulse",
+    "Probability rests · ~? · ~?2 · ~?9",
+    "Group onsets · finite and random repeats · backslash",
+    "Groups · finite repetition and names",
+    "Sections · ; · relative waits and repeated groups",
+    "Continuous overlapping recurrence",
+    "Sequences · totals, cells, groups and arps",
+    "Future and F · gradual phase of a named phrase"
+   ]
+  },
+  {
+   "num": 4,
+   "title": "Growth, randomness & agents",
+   "sections": [
+    "Hybrid systems · Y · context and memory",
+    "Question marks · nested cells, ranges and time",
+    "Mutable timbre · ?",
+    "Random frequency · s? / ??",
+    "Random sweeps · frequency and pan",
+    "Random duration · '?",
+    "Growth",
+    "Growth defaults · compact sentences · bare agents",
+    "Growth shorthand · G A S H R K · N U D",
+    "Control tables · growth N U D · compact digits",
+    "Compact growth · XYZ routing",
+    "Scope",
+    "A · apomixis · capsules and inherited motifs",
+    "L-system · rewriting",
+    "L · branches and veins",
+    "Forest · parallel growths",
+    "CUBE · sound solids",
+    "Sound trajectories",
+    "x& director · x&[prompt]",
+    "Autocode · local suffix G and agentic &G",
+    "Agent score editor",
+    "Control functions · [=…], shared randomness and clocks"
+   ]
+  },
+  {
+   "num": 5,
+   "title": "Pitch & tuning",
+   "sections": [
+    "Tuning · cents, ratios, periods",
+    "Pitch lists · one n, octave registers and Hz",
+    "Rows · pitch classes, P I R RI and transposition",
+    "Absolute frequency tables · u[f ...]",
+    "Golden-ratio tunings · uGOL9 and uGOL18",
+    "Degrees and intervals · 1-based positions, 0-based distances"
+   ]
+  },
+  {
+   "num": 6,
+   "title": "Stochastic Processes & Mutation",
+   "sections": [
+    "Conditional randomness · ?[…] and ?N[…] (sometimes / sometimesBy)",
+    "Chords · c inside lists · pad default · noise resonators",
+    "Arpeggio · 'arp chord-tone orders",
+    "Chord extensions · sus2 · major9 · simultaneous alterations",
+    "Named chord collections · macroharmony · active tuning",
+    "Random chords · ?/? · ?+? · chord unions",
+    "Vogler · diminished links · three-tone unity",
+    "Hybrid systems · Continuous · threshold memory",
+    "Hybrid systems · Y · Context and memory",
+    "Hybrid systems · Y · Fixed and adaptive",
+    "Hybrid systems · Y& · Protected G/S scaffolds",
+    "Hybrid systems · Y& · Regime-bound lineage",
+    "Hybrid systems · NRT · listening stages",
+    "Hybrid systems · Emergent · delay organisms",
+    "Hybrid systems · SubFilterSwitch · Trombini",
+    "Hybrid systems · Systems · regimes and genealogy",
+    "Hybrid systems · Holographic degeneration · Trombini",
+    "HID · 01 · Sound"
+   ]
+  },
+  {
+   "num": 7,
+   "title": "Timbre & effects",
+   "sections": [
+    "Control tables · f h r · one-character scales",
+    "Filter, chopper, reverb",
+    "Chopper · visual gate",
+    "Common delay · d3",
+    "Delay table · d · current seconds",
+    "Audio buses · {} · ordered chains",
+    "Output buses · effects after the complete chain",
+    "Feedback · closed circuit",
+    "Two-band feedback",
+    "Feedback desk · minimal comment/uncomment cases",
+    "Mixer · instrument faders for parameterised calls",
+    "Distortion · x",
+    "Pulse modulation · z · pulses and carrier",
+    "Pulse modulation · j · the jump",
+    "Pulse modulation · y · the memory",
+    "Pulse modulation · ~ and i · phase modulation",
+    "Pulse modulation · the reference tweet",
+    "Vocal tract · y · the minimal singing voice",
+    "PWM 08 · Pulse width",
+    "PWM 09 · PWM",
+    "PWM 10 · Resonant filter",
+    "PWM 11 · Continuous controls",
+    "PWM 12 · Pulse-filter study",
+    "Sources 13 · Timed comb",
+    "Sources 14 · Exponential pitch",
+    "Sources 15 · Bubble motion",
+    "Sources 16 · Pulse, filter and comb",
+    "Systems view · !vsystems"
+   ]
+  },
+  {
+   "num": 8,
+   "title": "Space & media",
+   "sections": [
+    "Lyrics · l[text] · voice and vocoder",
+    "Voices and languages · !lang · !voice · l[@voice]",
+    "Prosody · l[@/whisper …] · !mood",
+    "Speaker presets · spk8 · spk5.1 · spk7.1.4",
+    "Spatial output · raw speakers · !spk · !vs",
+    "Room · !room · !r · physical growth",
+    "Visual modes · !vc !vp !vs !vf !vl !vt !vh",
+    "Hydra · h[] visual material · $ signals · !vh",
+    "Monitor colour · !mon",
+    "Visual messages",
+    "Stocky · frequency and intensity score",
+    "Capture · R audio · V video",
+    "Capture · video, sound and subtitles",
+    "Render audio · R · stereo and spatial files",
+    "WORLD · x[] spatial material",
+    "Input · i, channel trim, mic and effects",
+    "MIDI IN · live instruments · arp from a note",
+    "Input + MIDI · one page for both signal paths",
+    "MIDI IN · sample instruments · ban, piano and full banks"
+   ]
+  },
+  {
+   "num": 9,
+   "title": "Reference",
+   "sections": [
+    "Keyboard PLAY · Cmd E · Q/A faders and touch controls",
+    "Audio Mixer · Ctrl M · direct console",
+    "Update modes · U · manual, next loop, on writing",
+    "Hot edits · glide and next loop",
+    "Hot edits",
+    "View and audio monitoring · ISO PER PAN W",
+    "Detached pods · second monitor · fullscreen",
+    "Share patch · links and My patches",
+    "Share patch · embed · code overlay",
+    "Piece title · named sections · transport",
+    "NAVIGATOR · whole-piece overview"
+   ]
+  },
+  {
+   "num": 10,
+   "title": "WORLD",
+   "sections": [
+    "Native visual fields · v[] · spatial phase modulation",
+    "Native visual geometry · S M R · marks and flash-lag",
+    "Native visual wiring · src(v) · Hydra feedback",
+    "Hydra scenes · duration · $e $u · memory",
+    "Native visual composition · K D O · masks and layers",
+    "Native visual displacement · W · coordinate fields",
+    "Quilt shader · q[] · $ signals"
+   ]
+  },
+  {
+   "num": 11,
+   "title": "Signals & arithmetic",
+   "sections": [
+    "Signals 01 · Time and plot",
+    "Signals 02 · Arithmetic and scaling",
+    "Signals 03 · Products and powers",
+    "Signals 04 · Math and limits",
+    "Signals 05 · Lag",
+    "Signals 06 · Filters",
+    "Signals 07 · Amplitude follower",
+    "Signals 08 · Edges and decay",
+    "Signals 09 · Sample and hold",
+    "Signals 10 · Waiting time",
+    "Signals 11 · Coupled pressure",
+    "Signals 12 · Living threshold"
+   ]
+  },
+  {
+   "num": 12,
+   "title": "Perception",
+   "sections": [
+    "Perception 01 · One orbit",
+    "Perception 02 · Differential ensemble",
+    "Perception 03 · Rate laws",
+    "Perception 04 · Break and return",
+    "Perception 05 · Stationary adaptation",
+    "Perception 06 · Motion adaptation",
+    "Perception 07 · Identical targets",
+    "Perception 08 · Visibility sweep",
+    "Perception 09 · Shared clock, independent sound",
+    "Perception 10 · Breathing symmetry",
+    "Perception 11 · Phase functions",
+    "Perception 12 · Global and local clocks",
+    "Perception 13 · Contrast function",
+    "Perception 14 · One function, independent generators",
+    "Perception 15 · Marked phase function",
+    "Visual functions · [=] · clocks and paths",
+    "Growth visuals · shared node excitations",
+    "Perception 16 · Growth excitations"
+   ]
+  }
+ ],
+ "samples": [
+  {
+   "name": "piano",
+   "aliases": [
+    "pno"
+   ],
+   "catalogue": "04",
+   "folder": "library/orchestral/04-keyboard/piano",
+   "base": "/samples/lib/piano/",
+   "banks": 1
+  },
+  {
+   "name": "bandoneon",
+   "aliases": [
+    "ban"
+   ],
+   "catalogue": "05",
+   "folder": "library/orchestral/05-free-reeds/bandoneon",
+   "base": "/samples/lib/bandoneon/",
+   "banks": 19
+  },
+  {
+   "name": "choir",
+   "aliases": [
+    "cho"
+   ],
+   "catalogue": "10",
+   "folder": "library/orchestral/10-vocal/choir",
+   "base": "/samples/lib/choir/",
+   "banks": 19
+  }
+ ],
+ "sco": [
+  {
+   "lib": "tuba.slide4",
+   "name": "4th slide amplified tuba",
+   "section": null,
+   "lanes": 9
+  },
+  {
+   "lib": "bcl",
+   "name": "bass clarinet",
+   "section": null,
+   "lanes": 2
+  },
+  {
+   "lib": "vn",
+   "name": "violin",
+   "short": "Vn.",
+   "section": "strings",
+   "lanes": 1
+  },
+  {
+   "lib": "va",
+   "name": "viola",
+   "short": "Va.",
+   "section": "strings",
+   "lanes": 1
+  },
+  {
+   "lib": "vc",
+   "name": "cello",
+   "short": "Vc.",
+   "section": "strings",
+   "lanes": 1
+  },
+  {
+   "lib": "cb",
+   "name": "double bass",
+   "short": "Cb.",
+   "section": "strings",
+   "lanes": 1
+  },
+  {
+   "lib": "fl",
+   "name": "flute",
+   "short": "Fl.",
+   "section": "wind",
+   "lanes": 1
+  },
+  {
+   "lib": "ob",
+   "name": "oboe",
+   "short": "Ob.",
+   "section": "wind",
+   "lanes": 1
+  },
+  {
+   "lib": "cl",
+   "name": "clarinet",
+   "short": "Cl.",
+   "section": "wind",
+   "lanes": 1
+  },
+  {
+   "lib": "bn",
+   "name": "bassoon",
+   "short": "Bn.",
+   "section": "wind",
+   "lanes": 1
+  },
+  {
+   "lib": "hn",
+   "name": "horn",
+   "short": "Hn.",
+   "section": "brass",
+   "lanes": 1
+  },
+  {
+   "lib": "tpt",
+   "name": "trumpet",
+   "short": "Tpt.",
+   "section": "brass",
+   "lanes": 1
+  },
+  {
+   "lib": "tbn",
+   "name": "trombone",
+   "short": "Tbn.",
+   "section": "brass",
+   "lanes": 1
+  },
+  {
+   "lib": "tba",
+   "name": "tuba",
+   "short": "Tba.",
+   "section": "brass",
+   "lanes": 1
+  },
+  {
+   "lib": "perc",
+   "name": "percussion",
+   "short": "Perc.",
+   "section": "perc",
+   "lanes": 1
+  },
+  {
+   "lib": "hp",
+   "name": "harp",
+   "short": "Hp.",
+   "section": "keys",
+   "lanes": 1
+  },
+  {
+   "lib": "pno",
+   "name": "piano",
+   "short": "Pno.",
+   "section": "keys",
+   "lanes": 1
+  },
+  {
+   "lib": "mar",
+   "name": "marimba",
+   "short": "Mar.",
+   "section": "perc",
+   "lanes": 1
+  },
+  {
+   "lib": "ban",
+   "name": "bandoneon",
+   "short": "Band.",
+   "section": null,
+   "lanes": 1
+  },
+  {
+   "lib": "el",
+   "name": "electronics",
+   "short": "El.",
+   "section": null,
+   "lanes": 1
+  }
+ ]
+}
