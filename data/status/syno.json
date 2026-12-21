@@ -1,6 +1,6 @@
 {
- "generated": "2026-12-21T16:32:35.072Z",
- "commit": "bf593f9",
+ "generated": "2026-12-21T18:52:53.641Z",
+ "commit": "f9ee0a0",
  "date": "2026-12-21",
  "chapters": [
   {
@@ -256,6 +256,16 @@
   }
  ],
  "samples": [
+  {
+   "name": "oboe",
+   "aliases": [
+    "ob"
+   ],
+   "catalogue": "02",
+   "folder": "library/orchestral/02-woodwinds/oboe",
+   "base": "/samples/lib/oboe/multiphonics/veale/",
+   "banks": 411
+  },
   {
    "name": "piano",
    "aliases": [
