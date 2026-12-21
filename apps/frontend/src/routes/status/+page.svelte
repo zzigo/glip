@@ -174,7 +174,7 @@
 						<td class="n">{l.files}</td>
 						<td class="n">{mb(l.bytes)}</td>
 						<td class="dim">{Object.entries(l.formats).map(([k, v]) => `${v} ${k}`).join(' · ')}</td>
-						<td>{#if l.syno.length}<span class="ok">{l.syno.join(' · ')}</span>{:else if l.kind === 'multiphonics'}<button onclick={() => browse(l.path)}>{open === l.path ? 'cerrar' : 'explorar'}</button>{:else}<span class="dim">—</span>{/if}</td>
+						<td>{#if l.syno.length}<span class="ok">{l.syno.join(' · ')}</span> {/if}{#if l.kind === 'multiphonics'}<button onclick={() => browse(l.path)}>{open === l.path ? 'cerrar' : 'explorar'}</button>{:else if !l.syno.length}<span class="dim">—</span>{/if}</td>
 					</tr>
 					{#if open === l.path}
 						<tr class="browser"><td colspan="8">
