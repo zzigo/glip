@@ -11,6 +11,8 @@
 	type Preset = { model: Kind; name: string; changes: Matter };
 	const BASE = '/media/syno-models', STORE = 'glip.models.presets', KINDS: [Kind, string][] = [['violin', 'violín'], ['piano', 'piano']];
 
+	// The commit goes in the address: Cloudflare keeps these files for hours, and an old worker must not meet a new worklet.
+	const file = (name: string) => `${BASE}/${name}?v=${encodeURIComponent(from?.commit ?? '')}`;
 	let engine = $state.raw<Engine | null>(null), from = $state<{ commit: string; date: string } | null>(null), problem = $state('');
 	let kind = $state<Kind>('violin'), on = $state(false), starting = $state(false);
 	// Only what differs from the ordinary instrument is kept: that is also what a preset holds.
@@ -29,7 +31,7 @@
 		(async () => {
 			try {
 				from = await (await fetch(`${BASE}/index.json`)).json();
-				engine = await import(/* @vite-ignore */ `${location.origin}${BASE}/live-model.js`);
+				engine = await import(/* @vite-ignore */ `${location.origin}${file('live-model.js')}`);
 				presets = JSON.parse(localStorage.getItem(STORE) ?? '[]').map(read).filter(Boolean);
 			} catch { if (!engine) problem = 'No se pudieron cargar los modelos.'; }
 		})();
@@ -50,7 +52,7 @@
 				out.connect(limit).connect(analyser).connect(ctx.destination);
 			}
 			await ctx.resume(); letGo(); model?.dispose(); model = undefined;
-			const made = await engine.createLiveModel(ctx, next, { worklet: `${BASE}/worklet.js`, worker: () => new Worker(`${BASE}/worker.js`) }, $state.snapshot(memory[next][slot]));
+			const made = await engine.createLiveModel(ctx, next, { worklet: file('worklet.js'), worker: () => new Worker(file('worker.js')) }, $state.snapshot(memory[next][slot]));
 			if (mine !== serial) { made.dispose(); return; }
 			model = made; model.output.connect(out!); out!.gain.value = volume; on = true;
 			if (next === 'violin' && moved) for (const [n, v] of Object.entries(hand)) model.gesture(n, v);
