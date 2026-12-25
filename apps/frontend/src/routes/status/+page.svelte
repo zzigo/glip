@@ -1,5 +1,6 @@
 <script lang="ts">
 	import GlyphEditor from '$lib/glyph/GlyphEditor.svelte';
+	import ModelMonitor from '$lib/models/ModelMonitor.svelte';
 	import { onMount } from 'svelte';
 
 	let { data } = $props();
@@ -148,7 +149,7 @@
 			<div><dt>anotaciones</dt><dd>{s.annotations}</dd></div>
 			<div><dt>syNo</dt><dd>{s.syno ? s.syno.commit : '—'}</dd></div>
 		</dl>
-		<nav><a href="#samples">samples</a><a href="#tecnicas">técnicas</a><a href="#syno">syNo</a><a href="#glyphs">glyphs</a><a href="#editor">editor</a></nav>
+		<nav><a href="#samples">samples</a><a href="#tecnicas">técnicas</a><a href="#syno">syNo</a><a href="#modelos">modelos</a><a href="#glyphs">glyphs</a><a href="#editor">editor</a></nav>
 	</header>
 
 	<section id="samples">
@@ -225,6 +226,12 @@
 		{:else}
 			<p>Sin snapshot: correr <code>npx tsx scripts/syno-status.mts</code> desde el repo de syNo.</p>
 		{/if}
+	</section>
+
+	<section id="modelos">
+		<h2>Modelos</h2>
+		<p class="dim">Violín y piano de syNo calculados mientras suenan, sin grabaciones, con todos sus parámetros.</p>
+		<ModelMonitor />
 	</section>
 
 	<section id="glyphs">
