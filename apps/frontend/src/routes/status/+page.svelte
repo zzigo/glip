@@ -1,7 +1,7 @@
 <script lang="ts">
 	import GlyphEditor from '$lib/glyph/GlyphEditor.svelte';
+	import Dispomat from '$lib/dispomat/Dispomat.svelte';
 	import ModelMonitor from '$lib/models/ModelMonitor.svelte';
-	import { onMount } from 'svelte';
 
 	let { data } = $props();
 	const s = $derived(data.status);
@@ -112,15 +112,7 @@
 	];
 	let typed = $state('!!!|!!!');
 
-	let sonova = $state<{ groups: { key: string; name: string[]; glyphs: { cp: string; name: string[]; d: string; box: number[] }[] }[] } | null>(null);
 	let editing = $state(false), saved = $state<string | null>(null);
-	// syNo electronics: each symbol drawn by sco from one syNo line (syno scripts/electro-palette.sh).
-	let electro = $state<{ id: string; group: string; label: string; syno: string }[]>([]);
-	onMount(async () => {
-		sonova = await (await fetch('/media/sonova-palette/palette.json')).json();
-		const r = await fetch('/media/electro-palette/index.json');
-		if (r.ok) electro = await r.json();
-	});
 </script>
 
 {#snippet card(lib: string, it: Mph, isDrawn: boolean)}
@@ -236,24 +228,20 @@
 
 	<section id="glyphs">
 		<h2>Glyphs</h2>
-		<h3>Glyph3 /Woodwinds <span class="dim">· Sebastiani et al., UNTREF 2019 · SIL OFL</span></h3>
-		<p class="dim">Un carácter, un elemento de digitación. Escribí para probar:</p>
-		<input class="g3 typed" bind:value={typed} aria-label="texto en Glyph3" />
-		<div class="keys">
-			{#each GLYPH3 as group}
-				<div class="group">{#each group as [k, d]}<div class="key" title={d}><span class="g3">{k}</span><code>{k}</code><small>{d}</small></div>{/each}</div>
-			{/each}
-		</div>
-		<h3>Sonova UC <span class="dim">· Hedman · contornos para anotación, la fuente no se distribuye</span></h3>
-		{#if sonova}
-			{#each sonova.groups as g}
-				<div class="sonova"><b>{g.name[0]}</b>{#each g.glyphs as x}<span title={`${x.cp} · ${x.name[0]}`}><svg viewBox="{x.box[0] - 80} {x.box[1] - 80} {x.box[2] + 160} {x.box[3] + 160}"><path d={x.d} /></svg><small>{x.name[0]}</small></span>{/each}</div>
-			{/each}
+		{#if data.dispomat}
+			<Dispomat d={data.dispomat} />
+		{:else}
+			<p>No se pudo leer zzigo/dispomat y no hay copia guardada.</p>
 		{/if}
-		<h3>syNo electronics <span class="dim">· esfera genera, cuadrado procesa, triángulo nivela, satélite modula · dibujado por sco</span></h3>
-		{#each [...new Set(electro.map((e) => e.group))] as g}
-			<div class="electro"><b>{g}</b>{#each electro.filter((e) => e.group === g) as e}<figure title={e.syno}><img src={`/media/electro-palette/${e.id}.png`} alt={e.label} loading="lazy" /><figcaption>{e.label}<code>{e.syno}</code></figcaption></figure>{/each}</div>
-		{/each}
+		<h3>Glyph3 en el teclado <span class="dim">· para escribir digitaciones a mano; sus signos están arriba, en maderas</span></h3>
+		<input class="g3 typed" bind:value={typed} aria-label="texto en Glyph3" />
+		<details><summary>qué carácter es cada elemento</summary>
+			<div class="keys">
+				{#each GLYPH3 as group}
+					<div class="group">{#each group as [k, d]}<div class="key" title={d}><span class="g3">{k}</span><code>{k}</code><small>{d}</small></div>{/each}</div>
+				{/each}
+			</div>
+		</details>
 	</section>
 
 	<section id="editor">
@@ -286,8 +274,6 @@
 	.card { position: relative; display: grid; border: 1px solid var(--border, #ccc); } .card.on { background: var(--text, #111); color: var(--bg, #fff); }
 	.card .play { display: grid; text-align: left; padding: 5px 7px; border: 0; color: inherit; } .card .copy { position: absolute; top: 2px; right: 2px; padding: 0 5px; border: 0; font-size: 14px; color: inherit; opacity: 0.6; } .card .copy:hover { opacity: 1; }
 	.search { width: 100%; max-width: 520px; } .help { display: block; margin: 4px 0 8px; font-size: 11px; } h4 { font-size: 12px; margin: 12px 0 2px; font-weight: 600; }
-	.electro { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin: 8px 0; } .electro b { width: 100px; font-size: 12px; align-self: center; }
-	.electro figure { margin: 0; width: 170px; display: grid; gap: 2px; } .electro img { width: 100%; height: 70px; object-fit: contain; background: #fff; } .electro figcaption { font-size: 11px; display: grid; } .electro code { font-size: 10px; color: var(--text-dim, #777); }
 	.mph span { font-size: 12px; } .mph img { width: 100%; background: #fff; margin-top: 4px; } .mph i { font-size: 11px; color: var(--text-dim, #777); }
 	.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
 	ul.inline { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; }
@@ -296,8 +282,6 @@
 	.typed { width: 100%; font-size: 40px; padding: 8px; }
 	.keys { display: grid; gap: 10px; margin: 12px 0; } .group { display: flex; flex-wrap: wrap; gap: 6px; }
 	.key { display: grid; justify-items: center; width: 96px; padding: 6px; border: 1px solid var(--border, #ddd); } .key small { font-size: 10px; text-align: center; color: var(--text-dim, #777); }
-	.sonova { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0; } .sonova b { width: 150px; font-size: 12px; }
-	.sonova span { display: grid; justify-items: center; width: 74px; } .sonova svg { width: 100%; height: 36px; } .sonova small { font-size: 9px; color: var(--text-dim, #777); }
 	.saved { margin-top: 12px; width: 200px; border: 1px solid var(--border, #ddd); }
 	@media (max-width: 800px) { .cols { grid-template-columns: 1fr; } }
 </style>

@@ -67,3 +67,6 @@ logs/*.log
 lib/**/*.ogg
 lib/**/*.mp3
 lib/**/*.wav
+
+# The last dispomat read from GitHub (server/dispomat.ts)
+data/status/dispomat.json
