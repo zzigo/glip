@@ -1,23 +1,37 @@
 <script lang="ts">
-	// syNo's modelled violin and piano, live, with every parameter. The engine is a build of syNo: scripts/syno-models.mts.
+	// syNo's modelled violin, piano and clarinet, live, with every parameter. The engine is a build of syNo: scripts/syno-models.mts.
 	import { onMount } from 'svelte';
 	import { ABOUT, GROUPS, LABELS } from './es';
 
-	type Kind = 'violin' | 'piano';
+	type Kind = 'violin' | 'piano' | 'clarinet';
 	type Param = { group: string; id: string; label: string; unit: string; min: number; value: number; max: number; about: string };
 	type Matter = Record<string, number>;
 	type Model = { output: AudioNode; noteOn(m: number, v: number): void; noteOff(m: number): void; gesture(n: string, v: number): void; setMatter(m: Matter): void; allOff(): void; dispose(): void };
-	type Engine = { VIOLIN_PARAMS: Param[]; PIANO_PARAMS: Param[]; ordinary(p: Param[], c?: Matter): Matter; createLiveModel(ctx: AudioContext, kind: Kind, sources: { worklet: string; worker: () => Worker }, changes?: Matter): Promise<Model> };
+	type Engine = { VIOLIN_PARAMS: Param[]; PIANO_PARAMS: Param[]; CLARINET_PARAMS: Param[]; ordinary(p: Param[], c?: Matter): Matter; createLiveModel(ctx: AudioContext, kind: Kind, sources: { worklet: string; worker: () => Worker }, changes?: Matter): Promise<Model> };
 	type Preset = { model: Kind; name: string; changes: Matter };
-	const BASE = '/media/syno-models', STORE = 'glip.models.presets', KINDS: [Kind, string][] = [['violin', 'violín'], ['piano', 'piano']];
+	const BASE = '/media/syno-models', STORE = 'glip.models.presets', KINDS: [Kind, string][] = [['violin', 'violín'], ['piano', 'piano'], ['clarinet', 'clarinete']];
 
 	// The commit goes in the address: Cloudflare keeps these files for hours, and an old worker must not meet a new worklet.
 	const file = (name: string) => `${BASE}/${name}?v=${encodeURIComponent(from?.commit ?? '')}`;
 	let engine = $state.raw<Engine | null>(null), from = $state<{ commit: string; date: string } | null>(null), problem = $state('');
 	let kind = $state<Kind>('violin'), on = $state(false), starting = $state(false);
 	// Only what differs from the ordinary instrument is kept: that is also what a preset holds.
-	let memory = $state<Record<Kind, [Matter, Matter]>>({ violin: [{}, {}], piano: [{}, {}] }), slot = $state<0 | 1>(0);
-	const params = $derived(engine ? (kind === 'violin' ? engine.VIOLIN_PARAMS : engine.PIANO_PARAMS) : []);
+	let memory = $state<Record<Kind, [Matter, Matter]>>({ violin: [{}, {}], piano: [{}, {}], clarinet: [{}, {}] }), slot = $state<0 | 1>(0);
+	const params = $derived(!engine ? [] : (kind === 'violin' ? engine.VIOLIN_PARAMS : kind === 'piano' ? engine.PIANO_PARAMS : engine.CLARINET_PARAMS) ?? []);
+	// syNo writes the violin from 0 to 9, 5 ordinary. Piano and clarinet have no words yet: the same scale is shown so the mapping can be read.
+	const WORDS: Record<string, string> = {weight: 'bowweight', bite: 'bowbite', near: 'bownear', hair: 'bowhair', tremble: 'bowshake', vibrato: 'vib', vibratoRate: 'vibvel', finger: 'finger', pluckPlace: 'pluckpos', stick: 'rosinstick', slide: 'rosinslide', fall: 'rosinfall', twist: 'twistvel', twistKeep: 'twistkeep', twistZ: 'twistz', bridge: 'bridge', open: 'nut', size: 'bodysize', ring: 'bodyring', hill: 'bodyhill', top: 'bodytop'};
+	const wordOf = (p: Param) => kind === 'violin' ? (WORDS[p.id] ?? p.id) : p.id;
+	const heads: Record<Kind, string> = {violin: 'vnmodel', piano: 'pnomodel', clarinet: 'clmodel'};
+	const nine = (p: Param, x: number) => {
+		if (Math.abs(x - p.value) < 1e-9) return 5;
+		const side = (a: number, b: number) => a > 0 && b / a >= 4 ? Math.log(Math.max(x, 1e-12) / a) / Math.log(b / a) : (b === a ? 0 : (x - a) / (b - a));
+		const v = x < p.value ? 5 * side(p.min, p.value) : 5 + 4 * side(p.value, p.max);
+		return Math.round(Math.min(9, Math.max(0, v)) * 10) / 10;
+	};
+	const spell = (n: number) => String(n);
+	let travel = $state<{id: string; from: number} | null>(null);
+	const LETTER = ['c', 'c#', 'd', 'd#', 'e', 'f', 'f#', 'g', 'g#', 'a', 'a#', 'b'];
+	const scoName = (m: number) => `${LETTER[m % 12]}${Math.floor(m / 12) - 1}`;
 	const groups = $derived([...new Set(params.map((p) => p.group))]);
 	const changes = $derived(memory[kind][slot]);
 	const valueOf = (p: Param) => changes[p.id] ?? p.value;
@@ -30,9 +44,11 @@
 	onMount(() => {
 		(async () => {
 			try {
-				from = await (await fetch(`${BASE}/index.json`)).json();
+				// The stamp decides which copy of the models is asked for: a cached index would keep an old engine under a new page.
+				from = await (await fetch(`${BASE}/index.json`, {cache: 'no-store'})).json();
 				engine = await import(/* @vite-ignore */ `${location.origin}${file('live-model.js')}`);
 				presets = JSON.parse(localStorage.getItem(STORE) ?? '[]').map(read).filter(Boolean);
+				if (engine && !engine.CLARINET_PARAMS) problem = 'Recargá la página: estos modelos todavía no tienen el clarinete.';
 			} catch { if (!engine) problem = 'No se pudieron cargar los modelos.'; }
 		})();
 		const quiet = () => { if (!latch) letGo(); };
@@ -52,6 +68,7 @@
 				out.connect(limit).connect(analyser).connect(ctx.destination);
 			}
 			await ctx.resume(); letGo(); model?.dispose(); model = undefined;
+			if (next === 'clarinet' && !engine.CLARINET_PARAMS) throw Error('Recargá la página: estos modelos todavía no tienen el clarinete.');
 			const made = await engine.createLiveModel(ctx, next, { worklet: file('worklet.js'), worker: () => new Worker(file('worker.js')) }, $state.snapshot(memory[next][slot]));
 			if (mine !== serial) { made.dispose(); return; }
 			model = made; model.output.connect(out!); out!.gain.value = volume; on = true;
@@ -60,14 +77,19 @@
 			cancelAnimationFrame(frame); draw();
 		} catch (e) { on = false; problem = e instanceof Error ? e.message : 'No se pudo encender el sonido.'; } finally { starting = false; }
 	}
-	async function choose(next: Kind) { if (next === kind || starting) return; letGo(); kind = next; text = ''; if (on) await start(next); }
+	async function choose(next: Kind) { if (next === kind || starting) return; letGo(); kind = next; text = ''; travel = null; if (on) await start(next); }
+	let copied = $state(false);
+	async function copyMessage() { try { await navigator.clipboard.writeText(message); copied = true; setTimeout(() => (copied = false), 1200); } catch { copied = false; } }
 
 	// Parameters
 	let pending = 0;
 	function send() { cancelAnimationFrame(pending); pending = requestAnimationFrame(() => model?.setMatter($state.snapshot(memory[kind][slot]))); }
 	function set(p: Param, x: number) {
 		if (!Number.isFinite(x)) return;
-		x = Math.min(p.max, Math.max(p.min, x)); const { [p.id]: _, ...rest } = memory[kind][slot];
+		x = Math.min(p.max, Math.max(p.min, x));
+		const from = nine(p, valueOf(p));
+		if (!travel || travel.id !== p.id) travel = {id: p.id, from};
+		const { [p.id]: _, ...rest } = memory[kind][slot];
 		memory[kind][slot] = x === p.value ? rest : { ...rest, [p.id]: x }; send();
 	}
 	// A wide range moves by ratios, so that both ends can be reached with care.
@@ -80,11 +102,11 @@
 	// Presets: text to copy, and a list kept in this browser only.
 	let presets = $state<Preset[]>([]), name = $state(''), text = $state(''), note = $state('');
 	function clean(k: Kind, c: unknown): Matter {
-		const all = k === 'violin' ? engine!.VIOLIN_PARAMS : engine!.PIANO_PARAMS, full = engine!.ordinary(all, c && typeof c === 'object' ? (c as Matter) : {});
+		const all = k === 'violin' ? engine!.VIOLIN_PARAMS : k === 'piano' ? engine!.PIANO_PARAMS : engine!.CLARINET_PARAMS, full = engine!.ordinary(all, c && typeof c === 'object' ? (c as Matter) : {});
 		return Object.fromEntries(all.filter((p) => full[p.id] !== p.value).map((p) => [p.id, full[p.id]]));
 	}
 	function read(x: unknown): Preset | null {
-		const p = x as Preset; if (!p || (p.model !== 'violin' && p.model !== 'piano')) return null;
+		const p = x as Preset; if (!p || (p.model !== 'violin' && p.model !== 'piano' && p.model !== 'clarinet')) return null;
 		return { model: p.model, name: String(p.name ?? '').slice(0, 60), changes: clean(p.model, p.changes) };
 	}
 	const keep = () => { try { localStorage.setItem(STORE, JSON.stringify(presets)); } catch { note = 'Este navegador no deja guardar.'; } };
@@ -100,7 +122,7 @@
 		if (latch && down.includes(m)) { release(m, true); return; }
 		const before = latch ? [...down] : []; down = [...down.filter((x) => x !== m), m]; model.noteOn(m, v);
 		// With the hold on, the violin goes from one key to the next in one bow; the piano gathers a chord.
-		if (kind === 'violin') for (const x of before) release(x, true);
+		if (kind === 'violin' || kind === 'clarinet') for (const x of before) release(x, true);
 	}
 	function release(m: number, sure = false) { if ((latch && !sure) || !down.includes(m)) return; down = down.filter((x) => x !== m); model?.noteOff(m); }
 	function letGo() { for (const m of [...down]) release(m, true); }
@@ -114,6 +136,23 @@
 	}
 	function keyup(e: KeyboardEvent) { const k = e.key.toLowerCase(), m = typed.get(k); if (m !== undefined) { typed.delete(k); release(m); } }
 	const NAMES = ['do', 'do♯', 're', 're♯', 'mi', 'fa', 'fa♯', 'sol', 'sol♯', 'la', 'la♯', 'si'], BLACK = [1, 3, 6, 8, 10];
+	const words = $derived(params.filter((p) => p.id in changes || travel?.id === p.id).map((p) => {
+		const now = nine(p, valueOf(p)), word = wordOf(p);
+		return travel?.id === p.id && travel.from !== now ? `.${word}${spell(travel.from)}>${spell(now)}` : `.${word}${spell(now)}`;
+	}).join(''));
+	const pitch = $derived(down.length ? down.map((m) => `${NAMES[m % 12]}${Math.floor(m / 12) - 1} · m ${m}${kind === 'clarinet' ? ` · escrito ${NAMES[(m + 2) % 12]}${Math.floor((m + 2) / 12) - 1}` : ''}`).join(', ') : '');
+	const message = $derived.by(() => {
+		const dyn = down.length ? `v${Math.max(1, Math.round(velocity * 9))}` : '';
+		const notes = down.length ? `[m ${down.join(' ')}]` : '';
+		// Plain syNo reads the violin words on the head. Interpolation with > is written in sco, on the note.
+		const syno = kind === 'clarinet' ? '' : `${heads[kind]}${kind === 'violin' ? words.replace(/[0-9.]+>([0-9.]+)/g, '$1') : ''}${notes}${dyn}`;
+		const alias = kind === 'violin' ? 'v' : kind === 'piano' ? 'pno' : 'cl';
+		const sounded = down.map((m) => scoName(kind === 'clarinet' ? m + 2 : m));
+		// > is sco: the note travels from the value the parameter had to the one it has now.
+		const sco = sounded.length ? `${alias}[n4 ${sounded.join(' ')}${kind === 'violin' ? words : ''}]:n4` : '';
+		const travelLine = !sounded.length && words.includes('>') ? words : '';
+		return [syno || (kind === 'clarinet' ? heads.clarinet : ''), sco, travelLine, kind === 'violin' ? '' : words].filter(Boolean).join('\n') || heads[kind];
+	});
 	const keys = $derived(Array.from({ length: 25 }, (_, i) => 12 * (octave + 1) + i)), whites = $derived(keys.filter((m) => !BLACK.includes(m % 12)));
 	let under: number | null = null;
 	function slide(e: PointerEvent) {
@@ -194,7 +233,17 @@
 	</div>
 	{#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 
-	<div class="scopes"><figure><canvas bind:this={wave} aria-label="forma de onda"></canvas><figcaption>onda · 25 ms</figcaption></figure><figure><canvas bind:this={spectrum} aria-label="espectro"></canvas><figcaption>espectro · Hz, 0 a −100 dB</figcaption></figure></div>
+	<div class="scopes">
+		<figure><canvas bind:this={wave} aria-label="forma de onda"></canvas><figcaption>onda · 25 ms</figcaption></figure>
+		<div class="side">
+			<div class="message">
+				<div class="said"><span class="dim">{pitch || 'sin tecla'}</span><button type="button" class="clip" aria-label="copiar el mensaje" title={copied ? 'copiado' : 'copiar'} onclick={copyMessage}><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="5" y="3" width="8" height="10" rx="1" fill="none" stroke="currentColor"/><path d="M3 5.5V13h7" fill="none" stroke="currentColor"/></svg></button></div>
+				<code>{message}</code>
+				{#if kind !== 'violin'}<span class="dim">0 a 9, 5 ordinario. syNo todavía no lee estas palabras del piano ni del clarinete.</span>{/if}
+			</div>
+			<figure><canvas bind:this={spectrum} aria-label="espectro"></canvas><figcaption>espectro · Hz, 0 a −100 dB</figcaption></figure>
+		</div>
+	</div>
 
 	<div class="row">
 		<button onclick={() => (octave = Math.max(1, octave - 1))} aria-label="octava más grave">−8ª</button><span class="dim">do{octave}</span><button onclick={() => (octave = Math.min(7, octave + 1))} aria-label="octava más aguda">+8ª</button>
@@ -206,7 +255,7 @@
 	<div class="keys" class:off={!on} style:--n={whites.length}>
 		{#each keys as m (m)}
 			{@const black = BLACK.includes(m % 12)}
-			<button data-midi={m} class:black class:down={down.includes(m)} disabled={!on} style:--i={whites.filter((w) => w < m).length} aria-label={`${NAMES[m % 12]}${Math.floor(m / 12) - 1}`} onpointerdown={(e) => { if (e.button) return; e.currentTarget.releasePointerCapture(e.pointerId); under = m; press(m); }} onkeydown={(e) => { if (!e.repeat && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); press(m); } }} onkeyup={(e) => { if (e.key === 'Enter' || e.key === ' ') release(m); }}></button>
+			<button data-midi={m} class:black class:down={down.includes(m)} disabled={!on} style:--i={whites.filter((w) => w < m).length} aria-label={`${NAMES[m % 12]}${Math.floor(m / 12) - 1}`} onpointerdown={(e) => { if (e.button) return; under = m; press(m); }} onkeydown={(e) => { if (!e.repeat && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); press(m); } }} onkeyup={(e) => { if (e.key === 'Enter' || e.key === ' ') release(m); }}></button>
 		{/each}
 	</div>
 
@@ -223,6 +272,7 @@
 				<button onclick={ordinaryBow}>arco ordinario</button>
 			</div>
 		</div>
+	{:else if kind === 'clarinet'}<p class="dim">Las teclas son la altura que suena, un tono bajo lo escrito. Una tecla con otra todavía abajo liga y cambia la digitación. El aliento sigue a la fuerza de la tecla.</p>
 	{:else}<p class="dim">Martillo, cuerdas y caída cambian desde la próxima tecla; la tabla armónica, enseguida.</p>{/if}
 
 	<div class="row">
@@ -237,7 +287,7 @@
 				{#each params.filter((p) => p.group === g) as p (p.id)}
 					{@const x = valueOf(p)}
 					<div class="param" class:changed={p.id in changes} title={ABOUT[p.id] ?? p.about}>
-						<label for={`m-${kind}-${p.id}`}>{LABELS[p.label] ?? p.label}{#if p.unit}<small>{' '}{p.unit}</small>{/if}</label>
+						<label for={`m-${kind}-${p.id}`}><span>{LABELS[p.label] ?? p.label}{#if p.unit}<small>{' '}{p.unit}</small>{/if}</span><i>.{wordOf(p)}</i></label>
 						<input id={`m-${kind}-${p.id}`} type="range" min="0" max="1000" step={p.id === 'strings' ? 1000 / 3 : 1} value={toSlider(p, x)} oninput={(e) => set(p, fromSlider(p, e.currentTarget.valueAsNumber))} ondblclick={() => set(p, p.value)} />
 						<input type="number" aria-label={`${LABELS[p.label] ?? p.label}, valor`} min={p.min} max={p.max} step="any" value={x} onchange={(e) => { set(p, e.currentTarget.valueAsNumber); e.currentTarget.value = String(valueOf(p)); }} />
 						<button disabled={!(p.id in changes)} aria-label={`${LABELS[p.label] ?? p.label}: volver a ${p.value}`} onclick={() => set(p, p.value)}>↺</button>
@@ -260,6 +310,8 @@
 	input[type='range'] { padding: 0; border: 0; accent-color: var(--text, #111); min-width: 0; } :is(button, input, textarea, .bow):focus-visible { outline: 2px solid var(--accent, #e8452c); outline-offset: 1px; }
 	.row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; } .row label { display: flex; align-items: center; gap: 6px; } .tabs { display: flex; } .tabs button + button { border-left: 0; } [aria-pressed='true'] { background: var(--text, #111); color: var(--bg, #fff); }
 	.scopes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } figure { margin: 0; } canvas { display: block; width: 100%; height: 130px; border: 1px solid var(--border, #ccc); } figcaption { font-size: 11px; color: var(--text-dim, #777); }
+	.side { display: grid; gap: 8px; align-content: start; } .message { display: grid; gap: 4px; border: 1px solid var(--border, #ccc); padding: 6px 8px; min-height: 52px; } .said { display: flex; justify-content: space-between; align-items: center; gap: 8px; } .message code { font: italic 12px/1.35 ui-monospace, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; } .clip { padding: 2px 6px; display: grid; place-items: center; }
+	.param label { display: grid; gap: 1px; min-width: 0; } .param i { font: italic 11px ui-monospace, Menlo, monospace; color: var(--text-dim, #777); font-weight: normal; }
 	.keys { position: relative; height: 110px; touch-action: none; user-select: none; } .keys button { position: absolute; top: 0; padding: 0; height: 100%; width: calc(100% / var(--n)); left: calc(100% / var(--n) * var(--i)); background: #fff; border-color: #999; } .keys button.black { height: 62%; width: calc(60% / var(--n)); left: calc(100% / var(--n) * var(--i) - 30% / var(--n)); background: #1b1b1b; z-index: 1; } .keys button.down { background: var(--accent, #e8452c); } .keys.off { opacity: 0.4; }
 	.bowing { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .bow { position: relative; height: 180px; border: 1px solid var(--border, #ccc); touch-action: none; cursor: crosshair; display: flex; justify-content: space-between; align-items: flex-end; padding: 4px 6px; font-size: 11px; color: var(--text-dim, #777); } .bow i { position: absolute; width: 14px; height: 14px; margin: -7px; border-radius: 50%; background: var(--accent, #e8452c); pointer-events: none; }
 	.hand { display: grid; gap: 8px; align-content: start; justify-items: start; } .hand label { display: flex; gap: 8px; align-items: center; } output { font-variant-numeric: tabular-nums; }

@@ -1,5 +1,5 @@
 /** Spanish names for the parameters of syNo's models; one without a translation keeps its English name. */
-export const GROUPS: Record<string, string> = {bow: 'arco', hand: 'mano', rosin: 'resina', torsion: 'torsión', strings: 'cuerdas', 'string G': 'cuerda sol', 'string D': 'cuerda re', 'string A': 'cuerda la', 'string E': 'cuerda mi', body: 'caja', hammer: 'martillo', decay: 'caída', soundboard: 'tabla armónica', key: 'tecla'};
+export const GROUPS: Record<string, string> = {bow: 'arco', hand: 'mano', rosin: 'resina', torsion: 'torsión', strings: 'cuerdas', 'string G': 'cuerda sol', 'string D': 'cuerda re', 'string A': 'cuerda la', 'string E': 'cuerda mi', body: 'caja', hammer: 'martillo', decay: 'caída', soundboard: 'tabla armónica', key: 'tecla', reed: 'caña', bore: 'tubo', bell: 'campana', player: 'quien toca'};
 export const LABELS: Record<string, string> = {
 	'bow weight': 'peso del arco', bite: 'mordida', 'distance to the bridge': 'distancia al puente', 'hair noise': 'ruido de cerdas', 'uneven force': 'fuerza irregular',
 	'vibrato width': 'ancho del vibrato', 'vibrato rate': 'velocidad del vibrato', finger: 'dedo', 'plucking place': 'punto del pizzicato',
@@ -10,7 +10,8 @@ export const LABELS: Record<string, string> = {
 	'hardest blow': 'golpe máximo', mass: 'masa', 'hardness of the felt': 'dureza del fieltro', 'hardening of the felt': 'endurecimiento del fieltro', 'loss in the felt': 'pérdida en el fieltro', width: 'ancho', 'striking place': 'punto de golpe',
 	tension: 'tensión', length: 'largo', stiffness: 'rigidez', 'strings per key': 'cuerdas por tecla', detuning: 'desafinación',
 	'decay time': 'tiempo de caída', 'loss above 4 kHz': 'pérdida sobre 4 kHz', 'first fall': 'primera caída', 'second sound': 'segundo sonido',
-	'give of the bridge': 'cesión del puente', colour: 'color', 'thump of the key': 'golpe de la tecla'
+	'give of the bridge': 'cesión del puente', colour: 'color', 'thump of the key': 'golpe de la tecla',
+	opening: 'abertura', 'closing pressure': 'presión de cierre', mouthpiece: 'boquilla', barrel: 'barrilete', 'speed of sound': 'velocidad del sonido', bell: 'campana', breath: 'aliento', 'breath noise': 'ruido del aliento', attack: 'ataque'
 };
 export const ABOUT: Record<string, string> = {
 	weight: 'Fuerza del brazo, como parte de lo máximo que soporta la cuerda.', bite: 'Fuerza extra al comenzar un golpe de arco.', near: 'Dónde está el arco ordinario.', hair: 'Ruido de las cerdas que va directo al puente.', tremble: 'Cuánto sacude ese ruido la fuerza del arco.',

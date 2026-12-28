@@ -8,7 +8,7 @@ import {join, resolve} from 'node:path';
 
 const repo = process.cwd(), out = resolve(process.argv[2] ?? 'syno-models'), audio = join(repo, 'src/audio');
 const {build} = createRequire(join(repo, 'package.json'))('esbuild');
-const NOTICE = '/*! syNo physical models. The piano is ported from coopiano, Copyright (c) 2026 Peter Cooper, MIT licence: see coopiano-MIT.txt */';
+const NOTICE = '/*! syNo physical models. The piano is ported from coopiano, Copyright (c) 2026 Peter Cooper, MIT licence: see coopiano-MIT.txt. The clarinet uses the Buffet measurements of Debut, Kergomard and Laloë, 2005. */';
 mkdirSync(out, {recursive: true});
 const common = {bundle: true, minify: true, target: 'es2022', banner: {js: NOTICE}, legalComments: 'none' as const};
 await build({...common, format: 'esm', outfile: join(out, 'live-model.js'), stdin: {contents: `export * from './live-model'; export {ordinary} from './model-params';`, resolveDir: audio, loader: 'ts'}});
