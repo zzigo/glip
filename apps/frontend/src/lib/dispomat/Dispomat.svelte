@@ -2,11 +2,13 @@
 	// The Glyphs section of /status: the vault zzigo/dispomat as it is, by instrument, axis and family of instances.
 	import { onMount } from 'svelte';
 	import type { Dispomat, Lang, Technique } from './types';
+	import PoseEditor from './PoseEditor.svelte';
 
 	let { d }: { d: Dispomat } = $props();
 
 	const LANGS: Lang[] = ['es', 'en', 'nb', 'de'];
 	let lang = $state<Lang>('es'), folder = $state(''), axis = $state(''), query = $state(''), inherited = $state(true), drafts = $state(false), open = $state<string | null>(null), copied = $state('');
+	let poser = $state<{ folder: string; key: string; pose?: Technique['pose'] } | null>(null);
 	const byId = $derived(new Map(d.techniques.map((t) => [t.id, t])));
 	const place = (t: { id: string }) => t.id.slice(0, t.id.indexOf('/'));
 	const list = (v: string | string[] | undefined) => (v === undefined ? [] : Array.isArray(v) ? v : [v]);
@@ -86,8 +88,18 @@
 	</select>
 	{#if folder}<label><input type="checkbox" bind:checked={inherited} /> con lo que hereda ({chain(folder).join(' → ')})</label>{/if}
 	<label><input type="checkbox" bind:checked={drafts} /> solo borradores</label>
+	<button class:on={!!poser} onclick={() => (poser = poser ? null : { folder: '00-body', key: 'new-pose' })}>Poser</button>
 	<span class="langs">{#each LANGS as l}<button class:on={lang === l} onclick={() => (lang = l)}>{l}</button>{/each}</span>
 </div>
+{#if poser}
+	<PoseEditor
+		initial={poser.pose}
+		folder={poser.folder}
+		keyName={poser.key}
+		canSave={d.from === 'local'}
+		onclose={() => (poser = null)}
+	/>
+{/if}
 <div class="axes">
 	<button class:on={!axis} onclick={() => (axis = '')}>todos los ejes ({found.length})</button>
 	{#each axes as [a, n]}<button class:on={axis === a} onclick={() => (axis = axis === a ? '' : a)}>{a} ({n})</button>{/each}
@@ -113,8 +125,14 @@
 						{#if t.example}<dt>ejemplo</dt><dd><pre>{t.example}</pre></dd>{/if}
 						{#if kin(t).length > 1}<dt>familia</dt><dd>{#each kin(t) as k}<button class="kin" class:on={k.id === t.id} onclick={() => show(k.id)}>{k.id}</button>{/each}</dd>{/if}
 						{#each (d.datasets ?? []).filter((x) => x.technique === t.id) as x}<dt>colección</dt><dd>{x.name}: {x.count} · <a href="#samples">escuchar en samples</a> <span class="dim">{x.source} · {x.license}</span></dd>{/each}
+						{#if t.view}<dt>vista</dt><dd><code>{t.view}</code>{#if t.mirror} · espejada (L↔R){/if}</dd>{/if}
+						{#if t.model}<dt>modelo 3D</dt><dd><code>{t.model}</code></dd>{/if}
 						{#if t.source}<dt>fuente</dt><dd>{t.source}{#if t.license} · {t.license}{/if}</dd>{/if}
-						<dt>usar</dt><dd><button onclick={() => copy(legend(t))}>{copied === legend(t) ? 'copiado' : legend(t)}</button> <a href="https://github.com/zzigo/dispomat/blob/main/{t.id}.md">nota</a></dd>
+						<dt>usar</dt><dd>
+							<button onclick={() => copy(legend(t))}>{copied === legend(t) ? 'copiado' : legend(t)}</button>
+							{#if t.pose}<button onclick={() => (poser = { folder: place(t), key: t.key, pose: t.pose })}>editar en Poser</button>{/if}
+							<a href="https://github.com/zzigo/dispomat/blob/main/{t.id}.md">nota</a>
+						</dd>
 					</dl>
 				</div>
 			{/if}

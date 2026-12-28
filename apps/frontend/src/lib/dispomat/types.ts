@@ -2,10 +2,14 @@
 export type Lang = 'en' | 'es' | 'nb' | 'de';
 type Text = Partial<Record<Lang, string>>;
 export type Folder = { key?: string; code?: string; instrument?: string; family?: string; inherits?: string; names?: Text; variants?: Folder[] };
+export type PoseProp = { prop: string; bone: string; position?: [number, number, number]; rotation?: [number, number, number, number] };
+export type PoseView = { preset?: 'front' | 'side' | 'threequarter' | 'top'; azimuth?: number; elevation?: number };
+export type PoseData = { version: string; hand?: 'right' | 'left'; style?: 'plain' | 'realistic'; root?: [number, number, number]; joints: Record<string, [number, number, number, number]>; view?: PoseView; props?: PoseProp[] };
 export type Technique = {
 	id: string; key: string; of?: string; alias?: string[]; name?: string; term?: string; order?: number; axis?: string; sign?: string;
 	print?: string; states?: string[]; sco?: string | string[]; syno?: string; common?: boolean; glyph?: { set: string; code: string };
 	symbols?: { file: string; svg: string }[]; example?: string; source?: string; license?: string; link?: string; media?: string[];
+	pose?: PoseData; model?: string; view?: string; mirror?: boolean;
 	text: Text; draft?: string[];
 };
 export type Dataset = { id: string; key: string; name?: string; technique?: string; data: string; count?: number; source?: string; license?: string };
