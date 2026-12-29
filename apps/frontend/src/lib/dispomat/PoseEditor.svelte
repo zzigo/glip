@@ -6,7 +6,7 @@
 		POSE_VERSION, NEUTRAL_ROOT, type VrmBone,
 		eulerDegFromQuat, quatFromEulerDeg, mirrorPose, projectPose2D, renderHandSvg, compactPose,
 	} from './pose';
-	import { parseHandGlb, renderGlbHandSvg, type ParsedHandGlb } from './glb-hand';
+	import { parseHandGlb, projectGlbHand2D, type ParsedHandGlb, type FingerId } from './glb-hand';
 
 	let {
 		initial,
@@ -35,13 +35,16 @@
 	let saving = $state(false);
 	let useRig = $state(false);
 	let handGlb = $state<ParsedHandGlb | null>(null);
-	let drag = $state<{ startX: number; startY: number; startEuler: [number, number, number] } | null>(null);
+	let rigError = $state('');
+	let activeFinger = $state<FingerId | null>(null);
+	let drag = $state<{ kind: 'body' | 'wrist' | 'finger'; finger?: (typeof FINGERS)[number]; startX: number; startY: number; startEuler: [number, number, number] } | null>(null);
 
 	onMount(async () => {
 		try {
-			const r = await fetch('/api/dispomat/asset?path=00-body/hands-rig.glb');
+			const r = await fetch('/status/dispomat/asset?path=00-body/hands-rig.glb');
 			if (r.ok) handGlb = parseHandGlb(await r.arrayBuffer());
-		} catch { /* fallback to procedural hand */ }
+			else rigError = `GLB HTTP ${r.status}`;
+		} catch (e) { rigError = e instanceof Error ? e.message : String(e); }
 	});
 
 	const EDITABLE: VrmBone[] = [
@@ -55,7 +58,13 @@
 	const isRealistic = $derived(pose.style === 'realistic');
 	const wristBone = $derived<VrmBone>(pose.hand === 'left' ? 'leftHand' : 'rightHand');
 	const wristEuler = $derived(eulerDegFromQuat(pose.joints[wristBone] ?? [0, 0, 0, 1]));
-	const currentSvg = $derived(isHand ? (useRig && handGlb ? renderGlbHandSvg(handGlb, pose) : renderHandSvg(pose)) : proj.svg);
+	const glbProj = $derived(isHand && useRig && handGlb ? projectGlbHand2D(handGlb, pose) : null);
+	const currentSvg = $derived(isHand ? (glbProj ? glbProj.svg : renderHandSvg(pose)) : proj.svg);
+	const fingerHandles = $derived<Record<FingerId, { x: number; y: number }>>(
+		glbProj?.handles ?? {
+			Thumb: { x: 26, y: 54 }, Index: { x: 38, y: 20 }, Middle: { x: 50, y: 15 }, Ring: { x: 62, y: 20 }, Little: { x: 74, y: 28 },
+		}
+	);
 	const euler = $derived(eulerDegFromQuat(pose.joints[bone] ?? [0, 0, 0, 1]));
 	const rootY = $derived(Math.round(((pose.root ?? NEUTRAL_ROOT)[1]) * 100) / 100);
 	const viewPreset = $derived<NonNullable<PoseView['preset']>>(pose.view?.preset ?? 'front');
@@ -78,20 +87,22 @@
 		}
 	}
 
-	function fingerCurl(finger: (typeof FINGERS)[number]): number {
+	function fingerXY(finger: (typeof FINGERS)[number]): [number, number] {
 		const side = pose.hand ?? 'right';
 		const b = `${side}${finger.bones[0]}`;
-		return eulerDegFromQuat(pose.joints[b] ?? [0, 0, 0, 1])[0];
+		const [rx, ry] = eulerDegFromQuat(pose.joints[b] ?? [0, 0, 0, 1]);
+		return [rx, ry];
 	}
 
-	function setFingerCurl(finger: (typeof FINGERS)[number], deg: number) {
+	function setFingerXY(finger: (typeof FINGERS)[number], rx: number, ry: number) {
 		const side = pose.hand ?? 'right';
 		const next = { ...pose.joints };
 		const weights = finger.id === 'Thumb' ? [0.45, 0.55, 0.45] : [1.0, 1.05, 0.65];
 		finger.bones.forEach((part, idx) => {
 			const b = `${side}${part}`;
-			if (deg === 0) delete next[b];
-			else next[b] = quatFromEulerDeg(Math.round(deg * weights[idx]), 0, 0);
+			if (rx === 0 && ry === 0) delete next[b];
+			// X = horizontal spread/abduction (applied mostly at proximal joint), Y = vertical flexion/curl (distributed across phalanges)
+			else next[b] = quatFromEulerDeg(idx === 0 ? rx : Math.round(rx * 0.25), Math.round(ry * weights[idx]), 0);
 		});
 		pose = { ...pose, joints: next };
 	}
@@ -126,21 +137,35 @@
 
 	function onHandGizmoDown(e: PointerEvent) {
 		if (!isHand) return;
-		drag = { startX: e.clientX, startY: e.clientY, startEuler: [...wristEuler] as [number, number, number] };
+		drag = { kind: 'wrist', startX: e.clientX, startY: e.clientY, startEuler: [...wristEuler] as [number, number, number] };
+		(e.currentTarget as Element).setPointerCapture(e.pointerId);
+	}
+
+	function onFingerHandleDown(e: PointerEvent, f: (typeof FINGERS)[number]) {
+		e.stopPropagation();
+		activeFinger = f.id;
+		const [fx, fy] = fingerXY(f);
+		drag = { kind: 'finger', finger: f, startX: e.clientX, startY: e.clientY, startEuler: [fx, fy, 0] };
 		(e.currentTarget as Element).setPointerCapture(e.pointerId);
 	}
 
 	function onPointerDown(e: PointerEvent, b: VrmBone) {
 		e.stopPropagation();
 		bone = b;
-		drag = { startX: e.clientX, startY: e.clientY, startEuler: [...euler] as [number, number, number] };
+		drag = { kind: 'body', startX: e.clientX, startY: e.clientY, startEuler: [...euler] as [number, number, number] };
 		(e.currentTarget as Element).setPointerCapture(e.pointerId);
 	}
 
 	function onPointerMove(e: PointerEvent) {
 		if (!drag) return;
 		const dx = e.clientX - drag.startX, dy = e.clientY - drag.startY;
-		if (isHand) {
+		if (drag.kind === 'finger' && drag.finger) {
+			const nx = Math.max(-75, Math.min(75, Math.round(drag.startEuler[0] + dx * 0.8)));
+			const ny = Math.max(-35, Math.min(95, Math.round(drag.startEuler[1] + dy * 0.9)));
+			setFingerXY(drag.finger, nx, ny);
+			return;
+		}
+		if (drag.kind === 'wrist') {
 			const rx = Math.max(-175, Math.min(175, Math.round(drag.startEuler[0] + dy * 0.9)));
 			const ry = Math.max(-175, Math.min(175, Math.round(drag.startEuler[1] + dx * 0.9)));
 			setWristEuler(rx, ry, drag.startEuler[2]);
@@ -162,7 +187,7 @@
 	async function save() {
 		saving = true; status = '';
 		try {
-			const res = await fetch('/api/dispomat/pose', {
+			const res = await fetch('/status/dispomat/pose', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
 				body: JSON.stringify({ folder: targetFolder, key: targetKey, pose: compactPose(pose), ...(useRig && handGlb ? { svg: currentSvg } : {}) }),
@@ -186,7 +211,7 @@
 			<button type="button" class:on={!isHand} onclick={() => setMode('body')}>cuerpo</button>
 			<button type="button" class:on={isHand} onclick={() => setMode('hand')}>mano</button>
 			{#if isHand}<button type="button" class:on={isRealistic} onclick={toggleRealistic}>realistic</button>{/if}
-			{#if isHand && handGlb}<button type="button" class:on={useRig} onclick={() => (useRig = !useRig)}>3D rig</button>{/if}
+			{#if isHand}<button type="button" class:on={useRig} disabled={!handGlb} title={rigError || 'Proyectar malla 3D hands-rig.glb'} onclick={() => (useRig = !useRig)}>{handGlb ? '3D rig' : rigError ? '3D rig (!)' : '3D rig…'}</button>{/if}
 		</span>
 		<span class="views">
 			{#each ['front', 'side', 'threequarter', 'top'] as v}
@@ -199,9 +224,31 @@
 	<div class="body">
 		<div class="stage">
 			<svg viewBox="0 0 100 100" class="canvas" class:grab={isHand} onpointerdown={onHandGizmoDown} onpointermove={onPointerMove} onpointerup={onPointerUp} onpointercancel={onPointerUp}>
-				{#if !isHand}<line x1="8" y1={proj.bottomY} x2="92" y2={proj.bottomY} stroke="#ddd" stroke-width="0.7" />{/if}
+				{#if isHand}
+					{#each FINGERS as f}
+						{@const h = fingerHandles[f.id]}
+						<circle
+							cx={h.x} cy={h.y} r={activeFinger === f.id ? 2.8 : 2.1}
+							fill={activeFinger === f.id ? '#ff4d5a' : '#111'} stroke="#fff" stroke-width="0.7"
+							class="handle" role="button" tabindex="0" aria-label={f.label}
+							onpointerdown={(e) => onFingerHandleDown(e, f)}
+							onclick={(e) => { e.stopPropagation(); activeFinger = f.id; }}
+						/>
+					{/each}
+				{:else}<line x1="8" y1={proj.bottomY} x2="92" y2={proj.bottomY} stroke="#ddd" stroke-width="0.7" />{/if}
 				{@html currentSvg.replace(/^<svg[^>]*>|<\/svg>\s*$/g, '')}
-				{#if !isHand}
+				{#if isHand}
+					{#each FINGERS as f}
+						{@const h = fingerHandles[f.id]}
+						<circle
+							cx={h.x} cy={h.y} r={activeFinger === f.id ? 2.8 : 2.1}
+							fill={activeFinger === f.id ? '#ff4d5a' : '#111'} stroke="#fff" stroke-width="0.7"
+							class="handle" role="button" tabindex="0" aria-label={f.label}
+							onpointerdown={(e) => onFingerHandleDown(e, f)}
+							onclick={(e) => { e.stopPropagation(); activeFinger = f.id; }}
+						/>
+					{/each}
+				{:else}
 					{#each EDITABLE as b}
 						{@const h = proj.handles[b]}
 						<circle
@@ -240,10 +287,16 @@
 					</label>
 				</div>
 				{#each FINGERS as f}
-					{@const curl = fingerCurl(f)}
-					<label>{f.label} <span>{curl}°</span>
-						<input type="range" min="-15" max="90" value={curl} oninput={(e) => setFingerCurl(f, +e.currentTarget.value)} />
-					</label>
+					{@const [fx, fy] = fingerXY(f)}
+					<div class="finger-row" class:active={activeFinger === f.id}>
+						<small>{f.label}</small>
+						<label>X <span>{fx}°</span>
+							<input type="range" min="-75" max="75" value={fx} oninput={(e) => setFingerXY(f, +e.currentTarget.value, fy)} />
+						</label>
+						<label>Y <span>{fy}°</span>
+							<input type="range" min="-35" max="95" value={fy} oninput={(e) => setFingerXY(f, fx, +e.currentTarget.value)} />
+						</label>
+					</div>
 				{/each}
 			{:else}
 				<label>articulación
@@ -292,6 +345,9 @@
 	.canvas.grab { cursor: grab; }
 	.gizmo-box { display: grid; gap: 4px; padding: 6px 8px; border: 1px dashed var(--border, #ccc); }
 	.gizmo-box small { font-size: 10px; opacity: 0.7; }
+	.finger-row { display: grid; grid-template-columns: 52px 1fr 1fr; gap: 6px; align-items: center; padding: 2px 4px; }
+	.finger-row.active { background: rgba(255, 77, 90, 0.08); }
+	.finger-row small { font-size: 11px; }
 	.handle { cursor: grab; }
 	.real-size { position: absolute; right: 8px; bottom: 8px; display: flex; align-items: center; gap: 4px; background: #fff; padding: 2px 4px; border: 1px solid #ddd; font-size: 9px; color: #666; }
 	.real-size img { width: 3.5mm; height: 3.5mm; }

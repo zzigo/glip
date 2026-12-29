@@ -119,8 +119,10 @@ function mat4Mul(a: Float32Array, ao: number, b: Float32Array, bo: number, out: 
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
-/** Skin hands-rig.glb with a PoseData and project real silhouette + crease edges to flat B/W SVG. */
-export function renderGlbHandSvg(glb: ParsedHandGlb, pose: PoseData, viewOverride?: PoseView): string {
+export type FingerId = 'Thumb' | 'Index' | 'Middle' | 'Ring' | 'Little';
+
+/** Skin hands-rig.glb with a PoseData and project real silhouette + crease edges + finger tip handles to flat B/W SVG. */
+export function projectGlbHand2D(glb: ParsedHandGlb, pose: PoseData, viewOverride?: PoseView): { svg: string; handles: Record<FingerId, { x: number; y: number }> } {
 	const side: 'right' | 'left' = pose.hand ?? 'right';
 	const tris = side === 'right' ? glb.rightTris : glb.leftTris;
 	const nCount = glb.nodes.length;
@@ -199,15 +201,17 @@ export function renderGlbHandSvg(glb: ParsedHandGlb, pose: PoseData, viewOverrid
 	const toY = (y: number) => r1(50 - (y - cy) * sc);
 
 	// Compute face normals & front/back classification for silhouette and crease detection
-	type EdgeInfo = { a: number; b: number; front: number; back: number; n1?: Vec3; n2?: Vec3 };
+	type EdgeInfo = { a: number; b: number; front: number; back: number; n1?: Vec3; n2?: Vec3; sil?: boolean; crease?: boolean };
 	const edges = new Map<string, EdgeInfo>();
-	const frontTris: { z: number; d: string }[] = [];
+	const edgeKey = (u: number, v: number) => (u < v ? `${u}:${v}` : `${v}:${u}`);
+	const frontTris: { z: number; d: string; eKeys: [string, string, string] }[] = [];
 
 	const addEdge = (u: number, v: number, isFront: boolean, n: Vec3) => {
 		const a = u < v ? u : v, b = u < v ? v : u, k = `${a}:${b}`;
 		let e = edges.get(k);
 		if (!e) { e = { a, b, front: 0, back: 0 }; edges.set(k, e); }
 		if (isFront) { e.front++; if (!e.n1) e.n1 = n; else e.n2 = n; } else e.back++;
+		return k;
 	};
 
 	for (const t of tris) {
@@ -221,30 +225,79 @@ export function renderGlbHandSvg(glb: ParsedHandGlb, pose: PoseData, viewOverrid
 		const nLen = Math.hypot(nx, ny, nz) || 1;
 		const n: Vec3 = [nx / nLen, ny / nLen, nz / nLen];
 		const isFront = nz > 0;
-		addEdge(i0, i1, isFront, n); addEdge(i1, i2, isFront, n); addEdge(i2, i0, isFront, n);
+		const k0 = addEdge(i0, i1, isFront, n), k1 = addEdge(i1, i2, isFront, n), k2 = addEdge(i2, i0, isFront, n);
 		if (isFront) {
-			frontTris.push({ z: (az0 + bz0 + cz0) / 3, d: `M${toX(ax)} ${toY(ay)}L${toX(bx)} ${toY(by)}L${toX(cx0)} ${toY(cy0)}Z` });
+			frontTris.push({
+				z: (az0 + bz0 + cz0) / 3,
+				d: `M${toX(ax)} ${toY(ay)}L${toX(bx)} ${toY(by)}L${toX(cx0)} ${toY(cy0)}Z`,
+				eKeys: [k0, k1, k2],
+			});
 		}
 	}
 
-	const silSegs: string[] = [], creaseSegs: string[] = [];
 	for (const e of edges.values()) {
-		const isSil = (e.front > 0 && e.back > 0) || (e.front === 1 && e.back === 0);
-		const isCrease = !isSil && e.front === 2 && e.n1 && e.n2 && (e.n1[0] * e.n2[0] + e.n1[1] * e.n2[1] + e.n1[2] * e.n2[2]) < 0.78;
-		if (!isSil && !isCrease) continue;
-		const seg = `M${toX(proj[e.a * 3])} ${toY(proj[e.a * 3 + 1])}L${toX(proj[e.b * 3])} ${toY(proj[e.b * 3 + 1])}`;
-		if (isSil) silSegs.push(seg); else creaseSegs.push(seg);
+		e.sil = (e.front > 0 && e.back > 0) || (e.front === 1 && e.back === 0);
+		e.crease = !e.sil && e.front === 2 && Boolean(e.n1 && e.n2 && (e.n1[0] * e.n2[0] + e.n1[1] * e.n2[1] + e.n1[2] * e.n2[2]) < 0.78);
 	}
 
-	const fillD = frontTris.map((t) => t.d).join('');
+	// Painter's algorithm back-to-front: solid triangles occlude background fingers & silhouettes cleanly
+	frontTris.sort((a, b) => a.z - b.z);
 	const fillColor = pose.style === 'realistic' ? '#f4f2ee' : '#fff';
-	const outerW = pose.style === 'realistic' ? '1.35' : '2.1';
-	const lines = [
+	const outerW = pose.style === 'realistic' ? '1.35' : '2.0';
+	const bodyLines: string[] = [];
+	let batchFill = '';
+	const flushFill = () => {
+		if (!batchFill) return;
+		bodyLines.push(`  <path d="${batchFill}" fill="${fillColor}" stroke="${fillColor}" stroke-width="0.45" stroke-linejoin="round"/>`);
+		batchFill = '';
+	};
+
+	const drawnCreases = new Set<string>();
+	for (const tri of frontTris) {
+		batchFill += tri.d;
+		let silD = '', creaseD = '';
+		for (const k of tri.eKeys) {
+			const e = edges.get(k);
+			if (!e || (!e.sil && !e.crease)) continue;
+			if (e.crease && drawnCreases.has(k)) continue;
+			const seg = `M${toX(proj[e.a * 3])} ${toY(proj[e.a * 3 + 1])}L${toX(proj[e.b * 3])} ${toY(proj[e.b * 3 + 1])}`;
+			if (e.sil) silD += seg;
+			else { creaseD += seg; drawnCreases.add(k); }
+		}
+		if (silD || creaseD) {
+			flushFill();
+			if (creaseD) bodyLines.push(`  <path d="${creaseD}" fill="none" stroke="#000" stroke-width="0.6" opacity="0.55" stroke-linecap="round"/>`);
+			if (silD) bodyLines.push(`  <path d="${silD}" fill="none" stroke="#000" stroke-width="${outerW}" stroke-linecap="round" stroke-linejoin="round"/>`);
+		}
+	}
+	flushFill();
+
+	const svg = [
 		`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" data-anchor-x="50" data-anchor-y="90">`,
-		fillD ? `  <path d="${fillD}" fill="${fillColor}" stroke="none"/>` : '',
-		creaseSegs.length ? `  <path d="${creaseSegs.join('')}" fill="none" stroke="#000" stroke-width="0.6" opacity="0.55" stroke-linecap="round"/>` : '',
-		silSegs.length ? `  <path d="${silSegs.join('')}" fill="none" stroke="#000" stroke-width="${outerW}" stroke-linecap="round" stroke-linejoin="round"/>` : '',
+		...bodyLines,
 		`</svg>\n`,
-	].filter(Boolean);
-	return lines.join('\n');
+	].join('\n');
+
+	// Project the 5 fingertip joint positions into SVG viewBox (0..100) for draggable handles
+	const pfx = side === 'right' ? 'RightHand' : 'LeftHand';
+	const tipNames: Record<FingerId, string> = {
+		Thumb: `${pfx}Thumb4`, Index: `${pfx}Index4`, Middle: `${pfx}Middle4`, Ring: `${pfx}Ring4`, Little: `${pfx}Pinky4`,
+	};
+	const handles = {} as Record<FingerId, { x: number; y: number }>;
+	for (const [fid, nodeName] of Object.entries(tipNames) as [FingerId, string][]) {
+		const ni = glb.nodes.findIndex((n) => n.name === nodeName);
+		if (ni >= 0) {
+			const x = world[ni * 16 + 12], y = world[ni * 16 + 13], z = world[ni * 16 + 14];
+			const x1 = x * ca + z * sa, z1 = -x * sa + z * ca;
+			const y2 = y * ce - z1 * se;
+			handles[fid] = { x: toX(x1), y: toY(y2) };
+		} else {
+			handles[fid] = { x: 50, y: 50 };
+		}
+	}
+	return { svg, handles };
+}
+
+export function renderGlbHandSvg(glb: ParsedHandGlb, pose: PoseData, viewOverride?: PoseView): string {
+	return projectGlbHand2D(glb, pose, viewOverride).svg;
 }
