@@ -126,6 +126,7 @@
 						{#if kin(t).length > 1}<dt>familia</dt><dd>{#each kin(t) as k}<button class="kin" class:on={k.id === t.id} onclick={() => show(k.id)}>{k.id}</button>{/each}</dd>{/if}
 						{#each (d.datasets ?? []).filter((x) => x.technique === t.id) as x}<dt>colección</dt><dd>{x.name}: {x.count} · <a href="#samples">escuchar en samples</a> <span class="dim">{x.source} · {x.license}</span></dd>{/each}
 						{#if t.view}<dt>vista</dt><dd><code>{t.view}</code>{#if t.mirror} · espejada (L↔R){/if}</dd>{/if}
+						{#if d.folders[place(t)]?.path}<dt>página</dt><dd><a href="/{d.folders[place(t)].path}/{t.key}">/{d.folders[place(t)].path}/{t.key}</a>{#if t.do || t.media || t.pending} · {[t.do && 'cómo se hace', (t.media || t.pending) && 'video y sonido'].filter(Boolean).join(', ')}{/if}</dd>{/if}
 						{#if t.model}<dt>modelo 3D</dt><dd><code>{t.model}</code></dd>{/if}
 						{#if t.source}<dt>fuente</dt><dd>{t.source}{#if t.license} · {t.license}{/if}</dd>{/if}
 						<dt>usar</dt><dd>
