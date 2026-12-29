@@ -222,7 +222,7 @@
 
 	<section id="modelos">
 		<h2>Modelos</h2>
-		<p class="dim">Violín, piano y clarinete de syNo calculados mientras suenan, sin grabaciones, con todos sus parámetros.</p>
+		<p class="dim">Violín, piano, clarinete y timbales de syNo calculados mientras suenan, con todos sus parámetros. Los timbales tienen además grabaciones: el preset guarda cuál suena.</p>
 		<ModelMonitor />
 	</section>
 

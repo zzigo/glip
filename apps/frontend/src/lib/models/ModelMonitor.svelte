@@ -1,27 +1,38 @@
 <script lang="ts">
-	// syNo's modelled violin, piano and clarinet, live, with every parameter. The engine is a build of syNo: scripts/syno-models.mts.
+	// syNo's modelled violin, piano, clarinet and timpani, live, with every parameter. The engine is a build of syNo: scripts/syno-models.mts.
 	import { onMount } from 'svelte';
 	import { ABOUT, GROUPS, LABELS } from './es';
 
-	type Kind = 'violin' | 'piano' | 'clarinet';
+	type Kind = 'violin' | 'piano' | 'clarinet' | 'timpani';
+	/** The timpani are recordings, as `timp` in a score, or the model, as `timpM`. */
+	type Source = 'sample' | 'model';
 	type Param = { group: string; id: string; label: string; unit: string; min: number; value: number; max: number; about: string };
 	type Matter = Record<string, number>;
 	type Model = { output: AudioNode; noteOn(m: number, v: number): void; noteOff(m: number): void; gesture(n: string, v: number): void; setMatter(m: Matter): void; allOff(): void; dispose(): void };
-	type Engine = { VIOLIN_PARAMS: Param[]; PIANO_PARAMS: Param[]; CLARINET_PARAMS: Param[]; ordinary(p: Param[], c?: Matter): Matter; createLiveModel(ctx: AudioContext, kind: Kind, sources: { worklet: string; worker: () => Worker }, changes?: Matter): Promise<Model> };
-	type Preset = { model: Kind; name: string; changes: Matter };
-	const BASE = '/media/syno-models', STORE = 'glip.models.presets', KINDS: [Kind, string][] = [['violin', 'violín'], ['piano', 'piano'], ['clarinet', 'clarinete']];
+	type Engine = { VIOLIN_PARAMS: Param[]; PIANO_PARAMS: Param[]; CLARINET_PARAMS: Param[]; TIMPANI_PARAMS?: Param[]; TIMPANI_BEATERS: string[]; TIMPANI_THINGS: string[]; loadTakes(base: string, init?: RequestInit): Promise<unknown[]>; createRecordedTimpani(ctx: AudioContext, takes: unknown[]): Model; ordinary(p: Param[], c?: Matter): Matter; createLiveModel(ctx: AudioContext, kind: Kind, sources: { worklet: string; worker: () => Worker }, changes?: Matter): Promise<Model> };
+	type Preset = { model: Kind; name: string; changes: Matter; source?: Source; hand?: Partial<Record<'place' | 'beater' | 'on' | 'dead', number>> };
+	const BASE = '/media/syno-models', STORE = 'glip.models.presets', KINDS: [Kind, string][] = [['violin', 'violín'], ['piano', 'piano'], ['clarinet', 'clarinete'], ['timpani', 'timbales']];
+	const paramsOf = (k: Kind): Param[] => (!engine ? [] : k === 'violin' ? engine.VIOLIN_PARAMS : k === 'piano' ? engine.PIANO_PARAMS : k === 'clarinet' ? engine.CLARINET_PARAMS : engine.TIMPANI_PARAMS) ?? [];
+	// The recordings may be played but not passed on: they stay behind the sign-in of syNo.
+	const TAKES = typeof location !== 'undefined' && location.hostname === 'localhost' ? '/local-timpani/' : 'https://syno.zztt.org/private/samples/timpani/';
+	const BEATER: Record<string, string> = { middle: 'media', soft: 'blanda', hard: 'dura', wood: 'madera', metal: 'metal', hand: 'mano', finger: 'dedo', superball: 'superball', bow: 'arco' }, THING: Record<string, string> = { '': 'nada', triangle: 'triángulo', crotale: 'crótalo', cymbal: 'platillo', bowl: 'cuenco' };
+	const MALLET: Record<string, string> = { superball: 'S' };
+	let source = $state<Source>('sample'), takes: unknown[] | undefined;
+	const DRUM = { place: 7, beater: 0, on: 0, dead: 0, bend: 0 };
+	let drum = $state({ ...DRUM });
 
 	// The commit goes in the address: Cloudflare keeps these files for hours, and an old worker must not meet a new worklet.
 	const file = (name: string) => `${BASE}/${name}?v=${encodeURIComponent(from?.commit ?? '')}`;
 	let engine = $state.raw<Engine | null>(null), from = $state<{ commit: string; date: string } | null>(null), problem = $state('');
 	let kind = $state<Kind>('violin'), on = $state(false), starting = $state(false);
+	const special = $derived(kind === 'timpani' && (drum.on > 0 || drum.beater > 2 || drum.place < 5 || drum.place > 8));
 	// Only what differs from the ordinary instrument is kept: that is also what a preset holds.
-	let memory = $state<Record<Kind, [Matter, Matter]>>({ violin: [{}, {}], piano: [{}, {}], clarinet: [{}, {}] }), slot = $state<0 | 1>(0);
-	const params = $derived(!engine ? [] : (kind === 'violin' ? engine.VIOLIN_PARAMS : kind === 'piano' ? engine.PIANO_PARAMS : engine.CLARINET_PARAMS) ?? []);
+	let memory = $state<Record<Kind, [Matter, Matter]>>({ violin: [{}, {}], piano: [{}, {}], clarinet: [{}, {}], timpani: [{}, {}] }), slot = $state<0 | 1>(0);
+	const params = $derived(kind === 'timpani' && source === 'sample' ? [] : paramsOf(kind));
 	// syNo writes the violin from 0 to 9, 5 ordinary. Piano and clarinet have no words yet: the same scale is shown so the mapping can be read.
 	const WORDS: Record<string, string> = {weight: 'bowweight', bite: 'bowbite', near: 'bownear', hair: 'bowhair', tremble: 'bowshake', vibrato: 'vib', vibratoRate: 'vibvel', finger: 'finger', pluckPlace: 'pluckpos', stick: 'rosinstick', slide: 'rosinslide', fall: 'rosinfall', twist: 'twistvel', twistKeep: 'twistkeep', twistZ: 'twistz', bridge: 'bridge', open: 'nut', size: 'bodysize', ring: 'bodyring', hill: 'bodyhill', top: 'bodytop'};
 	const wordOf = (p: Param) => kind === 'violin' ? (WORDS[p.id] ?? p.id) : p.id;
-	const heads: Record<Kind, string> = {violin: 'vnmodel', piano: 'pnomodel', clarinet: 'clmodel'};
+	const heads: Record<Kind, string> = {violin: 'vnmodel', piano: 'pnomodel', clarinet: 'clmodel', timpani: 'timp'};
 	const nine = (p: Param, x: number) => {
 		if (Math.abs(x - p.value) < 1e-9) return 5;
 		const side = (a: number, b: number) => a > 0 && b / a >= 4 ? Math.log(Math.max(x, 1e-12) / a) / Math.log(b / a) : (b === a ? 0 : (x - a) / (b - a));
@@ -69,15 +80,22 @@
 			}
 			await ctx.resume(); letGo(); model?.dispose(); model = undefined;
 			if (next === 'clarinet' && !engine.CLARINET_PARAMS) throw Error('Recargá la página: estos modelos todavía no tienen el clarinete.');
-			const made = await engine.createLiveModel(ctx, next, { worklet: file('worklet.js'), worker: () => new Worker(file('worker.js')) }, $state.snapshot(memory[next][slot]));
+			if (next === 'timpani' && !engine.TIMPANI_PARAMS) throw Error('Recargá la página: estos modelos todavía no tienen los timbales.');
+			const sampled = next === 'timpani' && source === 'sample' && !special;
+			if (sampled && !takes) { try { takes = await engine.loadTakes(TAKES, { credentials: 'include' }); } catch { source = 'model'; problem = 'Las grabaciones piden tu sesión: entrá en syno.zztt.org y volvé a elegir «grabación». Mientras tanto suena el modelo.'; } }
+			const made = sampled && takes ? engine.createRecordedTimpani(ctx, takes) : await engine.createLiveModel(ctx, next, { worklet: file('worklet.js'), worker: () => new Worker(file('worker.js')) }, $state.snapshot(memory[next][slot]));
 			if (mine !== serial) { made.dispose(); return; }
 			model = made; model.output.connect(out!); out!.gain.value = volume; on = true;
 			if (next === 'violin' && moved) for (const [n, v] of Object.entries(hand)) model.gesture(n, v);
 			if (next === 'piano') model.gesture('pedal', pedal ? 1 : 0);
+			if (next === 'timpani') for (const [n, v] of Object.entries(drum)) model.gesture(n, v);
 			cancelAnimationFrame(frame); draw();
 		} catch (e) { on = false; problem = e instanceof Error ? e.message : 'No se pudo encender el sonido.'; } finally { starting = false; }
 	}
-	async function choose(next: Kind) { if (next === kind || starting) return; letGo(); kind = next; text = ''; travel = null; if (on) await start(next); }
+	async function choose(next: Kind) { if (next === kind || starting) return; letGo(); kind = next; text = ''; travel = null; if (kind === 'timpani') octave = 2; if (on) await start(next); }
+	async function pickSource(s: Source) { if (s === source || starting) return; source = s; if (on) await start(); }
+	/** What was never recorded is played by the model, as in a score. */
+	async function strike(n: keyof typeof DRUM, v: number) { const before = special; drum[n] = v; if (on && source === 'sample' && special !== before) await start(); else if (kind === 'timpani') model?.gesture(n, v); }
 	let copied = $state(false);
 	async function copyMessage() { try { await navigator.clipboard.writeText(message); copied = true; setTimeout(() => (copied = false), 1200); } catch { copied = false; } }
 
@@ -102,18 +120,18 @@
 	// Presets: text to copy, and a list kept in this browser only.
 	let presets = $state<Preset[]>([]), name = $state(''), text = $state(''), note = $state('');
 	function clean(k: Kind, c: unknown): Matter {
-		const all = k === 'violin' ? engine!.VIOLIN_PARAMS : k === 'piano' ? engine!.PIANO_PARAMS : engine!.CLARINET_PARAMS, full = engine!.ordinary(all, c && typeof c === 'object' ? (c as Matter) : {});
+		const all = paramsOf(k), full = engine!.ordinary(all, c && typeof c === 'object' ? (c as Matter) : {});
 		return Object.fromEntries(all.filter((p) => full[p.id] !== p.value).map((p) => [p.id, full[p.id]]));
 	}
 	function read(x: unknown): Preset | null {
-		const p = x as Preset; if (!p || (p.model !== 'violin' && p.model !== 'piano' && p.model !== 'clarinet')) return null;
-		return { model: p.model, name: String(p.name ?? '').slice(0, 60), changes: clean(p.model, p.changes) };
+		const p = x as Preset; if (!p || (p.model !== 'violin' && p.model !== 'piano' && p.model !== 'clarinet' && p.model !== 'timpani')) return null;
+		return { model: p.model, name: String(p.name ?? '').slice(0, 60), changes: clean(p.model, p.changes), ...(p.model === 'timpani' ? { source: p.source === 'model' ? ('model' as const) : ('sample' as const), hand: Object.fromEntries((['place', 'beater', 'on', 'dead'] as const).filter((n) => Number.isFinite(p.hand?.[n])).map((n) => [n, Number(p.hand![n])])) } : {}) };
 	}
 	const keep = () => { try { localStorage.setItem(STORE, JSON.stringify(presets)); } catch { note = 'Este navegador no deja guardar.'; } };
-	const current = (): Preset => ({ model: kind, name: name.trim() || 'sin nombre', changes: $state.snapshot(changes) });
+	const current = (): Preset => ({ model: kind, name: name.trim() || 'sin nombre', changes: $state.snapshot(changes), ...(kind === 'timpani' ? { source, hand: { place: drum.place, beater: drum.beater, on: drum.on, dead: drum.dead } } : {}) });
 	function save() { const p = current(); presets = [...presets.filter((q) => q.model !== p.model || q.name !== p.name), p]; note = `Guardado: ${p.name}`; keep(); }
 	async function copy() { text = JSON.stringify(current()); try { await navigator.clipboard.writeText(text); note = 'Copiado'; } catch { note = 'Copialo del cuadro'; } }
-	async function use(p: Preset) { if (p.model !== kind) await choose(p.model); name = p.name; load(p.changes); }
+	async function use(p: Preset) { if (p.model !== kind) await choose(p.model); name = p.name; if (p.model === 'timpani') { drum = { ...DRUM, ...p.hand }; source = p.source ?? 'sample'; memory.timpani[slot] = clean('timpani', p.changes); if (on) await start(); } else load(p.changes); }
 	async function paste() { let p: Preset | null = null; try { p = read(JSON.parse(text)); } catch {} if (!p) { note = 'Ese texto no es un preset.'; return; } await use(p); note = `Cargado: ${p.name}`; }
 
 	// Keys, from the screen, the computer and MIDI.
@@ -145,6 +163,11 @@
 		const dyn = down.length ? `v${Math.max(1, Math.round(velocity * 9))}` : '';
 		const notes = down.length ? `[m ${down.join(' ')}]` : '';
 		// Plain syNo reads the violin words on the head. Interpolation with > is written in sco, on the note.
+		if (kind === 'timpani') {
+			const b = engine?.TIMPANI_BEATERS[drum.beater] ?? 'middle', on = engine?.TIMPANI_THINGS[drum.on] ?? '';
+			const how = `${drum.beater ? `.mallet${MALLET[b] ?? b}` : ''}${drum.place === 7 ? '' : `.node${Math.round(drum.place)}`}`, head = drum.dead ? '{<x>}' : b === 'superball' ? '{<S>}' : on === 'triangle' ? '{<tri>}' : '', lies = on && on !== 'triangle' ? ` muta"${on} on"` : '';
+			return `@t ${source === 'sample' ? 'timp' : 'timpM'}\nt[n2 ${(down.length ? down : [43]).map((m, i) => scoName(m) + head + (i ? '' : how) + (drum.bend ? `>${scoName(m + Math.round(drum.bend))}` : '')).join(' ')}]:n4${lies}`;
+		}
 		const syno = kind === 'clarinet' ? '' : `${heads[kind]}${kind === 'violin' ? words.replace(/[0-9.]+>([0-9.]+)/g, '$1') : ''}${notes}${dyn}`;
 		const alias = kind === 'violin' ? 'v' : kind === 'piano' ? 'pno' : 'cl';
 		const sounded = down.map((m) => scoName(kind === 'clarinet' ? m + 2 : m));
@@ -176,7 +199,7 @@
 		if (type === 0x90 && b) press(a, b / 127); else if (type === 0x80 || type === 0x90) release(a);
 		else if (type === 0xb0 && a === 64) setPedal(b >= 64); else if (type === 0xb0 && a === 1 && kind === 'violin') { const p = params.find((q) => q.id === 'vibrato'); if (p) set(p, (b / 127) * 60); }
 		else if (type === 0xb0 && (a === 120 || a === 123)) silence();
-		else if (type === 0xe0) gesture('bend', ((((b << 7) | a) - 8192) / 8192) * 2); else if (type === 0xd0) gesture('press', 1 + 5 * (a / 127) ** 2);
+		else if (type === 0xe0) { const bend = ((((b << 7) | a) - 8192) / 8192) * (kind === 'timpani' ? 7 : 2); if (kind === 'timpani') strike('bend', bend); else gesture('bend', bend); } else if (type === 0xd0) gesture('press', 1 + 5 * (a / 127) ** 2);
 	}
 	function setPedal(x: boolean) { pedal = x; if (kind === 'piano') model?.gesture('pedal', x ? 1 : 0); }
 	function gesture(n: keyof typeof HAND, v: number) { hand[n] = v; if (n === 'level' || n === 'place') moved = true; if (kind === 'violin') model?.gesture(n, v); }
@@ -239,7 +262,7 @@
 			<div class="message">
 				<div class="said"><span class="dim">{pitch || 'sin tecla'}</span><button type="button" class="clip" aria-label="copiar el mensaje" title={copied ? 'copiado' : 'copiar'} onclick={copyMessage}><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="5" y="3" width="8" height="10" rx="1" fill="none" stroke="currentColor"/><path d="M3 5.5V13h7" fill="none" stroke="currentColor"/></svg></button></div>
 				<code>{message}</code>
-				{#if kind !== 'violin'}<span class="dim">0 a 9, 5 ordinario. syNo todavía no lee estas palabras del piano ni del clarinete.</span>{/if}
+				{#if kind === 'piano' || kind === 'clarinet'}<span class="dim">0 a 9, 5 ordinario. syNo todavía no lee estas palabras del piano ni del clarinete.</span>{/if}
 			</div>
 			<figure><canvas bind:this={spectrum} aria-label="espectro"></canvas><figcaption>espectro · Hz, 0 a −100 dB</figcaption></figure>
 		</div>
@@ -272,6 +295,17 @@
 				<button onclick={ordinaryBow}>arco ordinario</button>
 			</div>
 		</div>
+	{:else if kind === 'timpani'}
+		<div class="drums">
+			<div class="row"><span>sonido</span><div class="tabs" role="group" aria-label="sonido de los timbales"><button aria-pressed={source === 'sample'} disabled={starting} onclick={() => pickSource('sample')}>grabación · timp</button><button aria-pressed={source === 'model'} disabled={starting} onclick={() => pickSource('model')}>modelo · timpM</button></div>
+				{#if source === 'sample' && special}<span class="dim">esto no está grabado: suena el modelo, igual que con <code>timp</code> en una partitura</span>{/if}</div>
+			<div class="row"><span>baqueta</span><div class="tabs" role="group" aria-label="baqueta">{#each engine?.TIMPANI_BEATERS ?? [] as b, i}<button aria-pressed={drum.beater === i} disabled={starting} onclick={() => strike('beater', i)}>{BEATER[b] ?? b}</button>{/each}</div></div>
+			<div class="row"><span>sobre el parche</span><div class="tabs" role="group" aria-label="objeto sobre el parche">{#each engine?.TIMPANI_THINGS ?? [] as o, i}<button aria-pressed={drum.on === i} disabled={starting} onclick={() => strike('on', i)}>{THING[o] ?? o}</button>{/each}</div>
+				<label><input type="checkbox" checked={!!drum.dead} onchange={(e) => strike('dead', e.currentTarget.checked ? 1 : 0)} /> golpe muerto ×</label></div>
+			<div class="row"><label>lugar, del centro al borde <input type="range" min="0" max="9" step="1" value={drum.place} oninput={(e) => strike('place', e.currentTarget.valueAsNumber)} /> <output>{drum.place}</output></label>
+				<label>pedal <input type="range" min="-7" max="7" step="0.05" value={drum.bend} oninput={(e) => strike('bend', e.currentTarget.valueAsNumber)} ondblclick={() => strike('bend', 0)} /> <output>{drum.bend.toFixed(2)}</output></label></div>
+			<p class="dim">Cinco timbales, de re2 a si3. Siguen sonando al soltar la tecla; el superball y el arco paran con ella. Grabaciones: Jack McKenzie, Pianobook.</p>
+		</div>
 	{:else if kind === 'clarinet'}<p class="dim">Las teclas son la altura que suena, un tono bajo lo escrito. Una tecla con otra todavía abajo liga y cambia la digitación. El aliento sigue a la fuerza de la tecla.</p>
 	{:else}<p class="dim">Martillo, cuerdas y caída cambian desde la próxima tecla; la tabla armónica, enseguida.</p>{/if}
 
@@ -300,7 +334,7 @@
 	<h3>Presets <span class="dim">· quedan sólo en este navegador; el texto sirve para pasarlos</span></h3>
 	<div class="row"><input placeholder="nombre" maxlength="60" bind:value={name} aria-label="nombre del preset" /><button disabled={!engine} onclick={save}>guardar</button><button disabled={!engine} onclick={copy}>copiar como texto</button>{#if note}<span class="dim" role="status">{note}</span>{/if}</div>
 	<div class="row"><textarea rows="2" placeholder={'{"model":"violin","name":"…","changes":{…}}'} bind:value={text} aria-label="preset como texto"></textarea><button disabled={!engine || !text.trim()} onclick={paste}>cargar texto</button></div>
-	{#if presets.length}<ul>{#each presets as p}<li><button onclick={() => use(p)}>{p.name}</button> <span class="dim">{KINDS.find(([k]) => k === p.model)![1]}</span> <button aria-label={`borrar ${p.name}`} onclick={() => { if (confirm(`¿Borrar ${p.name}?`)) { presets = presets.filter((q) => q !== p); keep(); } }}>×</button></li>{/each}</ul>{/if}
+	{#if presets.length}<ul>{#each presets as p}<li><button onclick={() => use(p)}>{p.name}</button> <span class="dim">{KINDS.find(([k]) => k === p.model)![1]}{p.model === 'timpani' ? (p.source === 'model' ? ' · modelo' : ' · grabación') : ''}</span> <button aria-label={`borrar ${p.name}`} onclick={() => { if (confirm(`¿Borrar ${p.name}?`)) { presets = presets.filter((q) => q !== p); keep(); } }}>×</button></li>{/each}</ul>{/if}
 	{#if from}<p class="dim">Modelos de syNo <code>{from.commit}</code> ({from.date}) · piano a partir de coopiano, © 2026 Peter Cooper, <a href={`${BASE}/coopiano-MIT.txt`}>licencia MIT</a></p>{/if}
 </div>
 
@@ -314,6 +348,7 @@
 	.param label { display: grid; gap: 1px; min-width: 0; } .param i { font: italic 11px ui-monospace, Menlo, monospace; color: var(--text-dim, #777); font-weight: normal; }
 	.keys { position: relative; height: 110px; touch-action: none; user-select: none; } .keys button { position: absolute; top: 0; padding: 0; height: 100%; width: calc(100% / var(--n)); left: calc(100% / var(--n) * var(--i)); background: #fff; border-color: #999; } .keys button.black { height: 62%; width: calc(60% / var(--n)); left: calc(100% / var(--n) * var(--i) - 30% / var(--n)); background: #1b1b1b; z-index: 1; } .keys button.down { background: var(--accent, #e8452c); } .keys.off { opacity: 0.4; }
 	.bowing { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .bow { position: relative; height: 180px; border: 1px solid var(--border, #ccc); touch-action: none; cursor: crosshair; display: flex; justify-content: space-between; align-items: flex-end; padding: 4px 6px; font-size: 11px; color: var(--text-dim, #777); } .bow i { position: absolute; width: 14px; height: 14px; margin: -7px; border-radius: 50%; background: var(--accent, #e8452c); pointer-events: none; }
+	.drums { display: grid; gap: 10px; } .drums .tabs { flex-wrap: wrap; } .drums .row > span:first-child { min-width: 108px; }
 	.hand { display: grid; gap: 8px; align-content: start; justify-items: start; } .hand label { display: flex; gap: 8px; align-items: center; } output { font-variant-numeric: tabular-nums; }
 	.groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; align-items: start; } fieldset { border: 1px solid var(--border, #ddd); margin: 0; padding: 6px 10px 10px; min-width: 0; } legend { font-weight: 600; font-size: 12px; }
 	.param { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 72px 28px; gap: 6px; align-items: center; padding: 2px 0; font-size: 12px; } .param small { color: var(--text-dim, #777); } .param button { padding: 2px 0; } .param input[type='number'] { width: 100%; box-sizing: border-box; font-variant-numeric: tabular-nums; } .changed label { font-weight: 600; }

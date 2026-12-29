@@ -1,5 +1,6 @@
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig, loadEnv } from 'vite';
+import { existsSync, readFileSync } from 'node:fs';
 
 // Dev proxy — apunta /api/* y /audio/* al VPS remoto para correr el frontend localmente.
 // En producción, Caddy maneja todo esto en el VPS.
@@ -16,7 +17,21 @@ export default defineConfig(({ mode }) => {
 	const isTunnel = vps.startsWith('http://localhost');
 
 	return {
-		plugins: [sveltekit()],
+		plugins: [
+			sveltekit(),
+			// The recorded timpani of a syNo folder beside this one: on the server they are behind syNo's sign-in.
+			{
+				name: 'local-timpani',
+				apply: 'serve',
+				configureServer(server) {
+					server.middlewares.use('/local-timpani', (req, res) => {
+						const name = req.url?.match(/^\/([\w-]+\.(?:ogg|json))$/)?.[1], file = `../../../../26-syno-web/output/timpani-bank/${name}`;
+						if (!name || !existsSync(file)) { res.statusCode = 404; res.end(); return; }
+						res.setHeader('content-type', name.endsWith('json') ? 'application/json' : 'audio/ogg'); res.end(readFileSync(file));
+					});
+				}
+			}
+		],
 		server: {
 			port: 5174,
 			fs: { allow: ['../../packages'] },
