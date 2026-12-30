@@ -39,6 +39,7 @@ export default defineConfig(({ mode }) => {
 				'/api':   { target: vps,    changeOrigin: true, secure: !isTunnel },
 				'/audio': { target: vps,    changeOrigin: true, secure: !isTunnel },
 				'/pb':    { target: vps_pb, changeOrigin: true, secure: !isTunnel },
+				'/auth':  { target: 'http://127.0.0.1:4392', changeOrigin: true },
 			}
 		}
 	};

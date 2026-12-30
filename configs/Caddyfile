@@ -5,6 +5,19 @@
 
 glip.zztt.org {
     reverse_proxy /api/* 127.0.0.1:8000
+
+    handle /auth/* {
+        reverse_proxy 127.0.0.1:4392
+    }
+
+    handle_path /private/samples/timpani/* {
+        forward_auth 127.0.0.1:4392 {
+            uri /auth/check?pod=sco
+        }
+        header Cache-Control "private, max-age=3600"
+        root * /opt/syno/timpani-bank
+        file_server
+    }
     
     handle_path /audio/* {
         root * /opt/glip/data/audio

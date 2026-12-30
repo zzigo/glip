@@ -2,6 +2,7 @@
 	import GlyphEditor from '$lib/glyph/GlyphEditor.svelte';
 	import Dispomat from '$lib/dispomat/Dispomat.svelte';
 	import ModelMonitor from '$lib/models/ModelMonitor.svelte';
+	import AccountBar from '$lib/AccountBar.svelte';
 
 	let { data } = $props();
 	const s = $derived(data.status);
@@ -132,7 +133,7 @@
 
 <main>
 	<header>
-		<h1>glip · estado de los datos</h1>
+		<div class="top"><h1>glip · estado de los datos</h1><AccountBar /></div>
 		<p class="dim">{new Date(s.generated).toLocaleString('es')} · biblioteca <code>{s.lib}</code></p>
 		<dl class="totals">
 			<div><dt>bibliotecas</dt><dd>{s.libraries.length}</dd></div>
@@ -260,6 +261,7 @@
 	@font-face { font-family: 'Glyph3'; src: url('/fonts/glyph3/Glyph3-Woodwinds.otf') format('opentype'); }
 	main { --bg: #f1efe6; --text: #1b1b1b; --text-dim: #6e6a5e; --border: #d8d4c6; --accent: #e8452c; background: var(--bg); min-height: 100vh; max-width: none; padding: 24px max(24px, calc((100vw - 1200px) / 2)); margin: 0; font: 14px/1.45 system-ui, sans-serif; color: var(--text, #111); }
 	h1 { font-size: 22px; margin: 0 0 4px; } h2 { font-size: 17px; margin: 36px 0 10px; border-bottom: 1px solid var(--border, #ddd); padding-bottom: 4px; } h3 { font-size: 14px; margin: 18px 0 6px; }
+	.top { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
 	.dim { color: var(--text-dim, #777); font-weight: normal; }
 	.ok { color: #1a7f37; }
 	code { font: 12px ui-monospace, Menlo, monospace; }

@@ -2,6 +2,7 @@
 	// syNo's modelled violin, piano, clarinet and timpani, live, with every parameter. The engine is a build of syNo: scripts/syno-models.mts.
 	import { onMount } from 'svelte';
 	import { ABOUT, GROUPS, LABELS } from './es';
+	import { localHost, readAccount } from '$lib/account';
 
 	type Kind = 'violin' | 'piano' | 'clarinet' | 'timpani';
 	/** The timpani are recordings, as `timp` in a score, or the model, as `timpM`. */
@@ -13,8 +14,8 @@
 	type Preset = { model: Kind; name: string; changes: Matter; source?: Source; hand?: Partial<Record<'place' | 'beater' | 'on' | 'dead', number>> };
 	const BASE = '/media/syno-models', STORE = 'glip.models.presets', KINDS: [Kind, string][] = [['violin', 'violín'], ['piano', 'piano'], ['clarinet', 'clarinete'], ['timpani', 'timbales']];
 	const paramsOf = (k: Kind): Param[] => (!engine ? [] : k === 'violin' ? engine.VIOLIN_PARAMS : k === 'piano' ? engine.PIANO_PARAMS : k === 'clarinet' ? engine.CLARINET_PARAMS : engine.TIMPANI_PARAMS) ?? [];
-	// The recordings may be played but not passed on: they stay behind the sign-in of syNo.
-	const TAKES = typeof location !== 'undefined' && location.hostname === 'localhost' ? '/local-timpani/' : 'https://syno.zztt.org/private/samples/timpani/';
+	// The recordings may be played but not passed on: they stay behind this site's sign-in, same account as syNo.
+	const TAKES = localHost() ? '/local-timpani/' : '/private/samples/timpani/';
 	const BEATER: Record<string, string> = { middle: 'media', soft: 'blanda', hard: 'dura', wood: 'madera', metal: 'metal', hand: 'mano', finger: 'dedo', superball: 'superball', bow: 'arco' }, THING: Record<string, string> = { '': 'nada', triangle: 'triángulo', crotale: 'crótalo', cymbal: 'platillo', bowl: 'cuenco' };
 	const MALLET: Record<string, string> = { superball: 'S' };
 	let source = $state<Source>('sample'), takes: unknown[] | undefined;
@@ -82,7 +83,18 @@
 			if (next === 'clarinet' && !engine.CLARINET_PARAMS) throw Error('Recargá la página: estos modelos todavía no tienen el clarinete.');
 			if (next === 'timpani' && !engine.TIMPANI_PARAMS) throw Error('Recargá la página: estos modelos todavía no tienen los timbales.');
 			const sampled = next === 'timpani' && source === 'sample' && !special;
-			if (sampled && !takes) { try { takes = await engine.loadTakes(TAKES, { credentials: 'include' }); } catch { source = 'model'; problem = 'Las grabaciones piden tu sesión: entrá en syno.zztt.org y volvé a elegir «grabación». Mientras tanto suena el modelo.'; } }
+			if (sampled && !takes) {
+				try { takes = await engine.loadTakes(TAKES, { credentials: 'same-origin' }); }
+				catch {
+					source = 'model';
+					const account = await readAccount();
+					problem = !account.user
+						? 'Las grabaciones piden tu sesión: entrá con tu cuenta, arriba, y volvé a elegir «grabación». Mientras tanto suena el modelo.'
+						: !account.pods.includes('sco')
+							? 'Las grabaciones piden el permiso SCO de syNo. Mientras tanto suena el modelo.'
+							: 'No se pudieron cargar las grabaciones. Mientras tanto suena el modelo.';
+				}
+			}
 			const made = sampled && takes ? engine.createRecordedTimpani(ctx, takes) : await engine.createLiveModel(ctx, next, { worklet: file('worklet.js'), worker: () => new Worker(file('worker.js')) }, $state.snapshot(memory[next][slot]));
 			if (mine !== serial) { made.dispose(); return; }
 			model = made; model.output.connect(out!); out!.gain.value = volume; on = true;
