@@ -34,7 +34,7 @@ const readJson = async (p: string) => JSON.parse(await fs.readFile(p, 'utf8'));
 /** Every folder that carries a manifest is one library; its audio is every audio file below it. */
 async function libraries(synoBases: Map<string, string[]>): Promise<Library[]> {
 	const files = await walk(LIB);
-	const manifests = files.filter((f) => /(^|\/)(instrument|strudel|multiphonics)\.json$/.test(f));
+	const manifests = files.filter((f) => /(^|\/)(instrument|strudel|multiphonics|tamtam)\.json$/.test(f));
 	const dirs = [...new Set(manifests.map((m) => path.dirname(m)))].sort();
 	const libs: Library[] = [];
 	for (const dir of dirs) {
@@ -51,9 +51,15 @@ async function libraries(synoBases: Map<string, string[]>): Promise<Library[]> {
 		const parts = rel.split('/');
 		let instrument = parts[0], technique = 'ordinario', author: string | null = null, kind = 'strudel', entries: number | null = null;
 		const mph = own.find((m) => m.endsWith('multiphonics.json'));
+		const tt = own.find((m) => m.endsWith('tamtam.json'));
+		let synoNames = synoBases.get(parts.at(-1)!) ?? [];
 		if (mph) {
 			const m = await readJson(mph);
 			[instrument, technique, author, kind, entries] = [parts[0], m.technique, m.author, 'multiphonics', m.count];
+		} else if (tt) {
+			const m = await readJson(tt);
+			[instrument, technique, author, kind, entries] = [m.instrument ?? parts[0], m.technique, m.author, 'tamtam', m.count];
+			synoNames = ['tamtam', 'tamtamM'];
 		} else if (own.some((m) => m.endsWith('instrument.json'))) {
 			const m = await readJson(own.find((x) => x.endsWith('instrument.json'))!);
 			kind = 'instrument';
@@ -64,7 +70,7 @@ async function libraries(synoBases: Map<string, string[]>): Promise<Library[]> {
 			entries = Object.keys(m).filter((k) => !k.startsWith('_')).length;
 		}
 		const name = parts.at(-1)!;
-		libs.push({ path: rel, name, instrument, technique, author, kind, files: audio.length, bytes, formats, entries, syno: synoBases.get(name) ?? [] });
+		libs.push({ path: rel, name, instrument, technique, author, kind, files: audio.length, bytes, formats, entries, syno: synoNames });
 	}
 	return libs;
 }

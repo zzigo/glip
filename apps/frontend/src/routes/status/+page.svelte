@@ -19,21 +19,36 @@
 		return { rows: [...rows], cols };
 	});
 
-	// Multiphonic browser: one library open at a time, items read from its manifest.
+	// Multiphonic & Tam-Tam browser: one library open at a time, items read from its manifest.
 	type Mph = { id: string; file: string; partials: number[]; amplitudes: number[]; difficulty: string | null; dyn: (string | null)[]; duration: number; page?: number };
-	let open = $state<string | null>(null), items = $state<Mph[]>([]), filter = $state(''), playing = $state<string | null>(null);
+	type TtItem = { id: string; file: string; beater: string; beaterLabel: string; place: 'edge' | 'middle'; tech: string; dyn: string; dur: number; note: string; sco: string; svg?: string };
+	let open = $state<string | null>(null), openKind = $state<'multiphonics' | 'tamtam' | null>(null), items = $state<Mph[]>([]), ttItems = $state<TtItem[]>([]), filter = $state(''), playing = $state<string | null>(null);
 	// Graphics drawn by syNo's sco catalog (scripts/mph-graphics.sh), one PNG per entry it already writes.
 	let drawn = $state<Set<string>>(new Set()), drawnDir = $state(''), onlyDrawn = $state(false);
 	let audio: HTMLAudioElement;
-	async function browse(p: string) {
-		if (open === p) { open = null; return; }
-		open = p;
+	async function browse(p: string, kind: 'multiphonics' | 'tamtam' = 'multiphonics') {
+		if (open === p) { open = null; openKind = null; return; }
+		open = p; openKind = kind; filter = '';
+		if (kind === 'tamtam') {
+			ttItems = (await (await fetch(`/lib/${p}/tamtam.json`)).json()).items;
+			items = []; drawn = new Set();
+			return;
+		}
+		ttItems = [];
 		items = (await (await fetch(`/lib/${p}/multiphonics.json`)).json()).items;
 		drawnDir = `/media/multiphonics/${p.split('/')[0]}`;
 		const r = await fetch(`${drawnDir}/index.json`);
 		drawn = new Set(r.ok ? await r.json() : []);
 	}
 	const local = (id: string) => id.slice(id.indexOf('.') + 1);
+	const ttShown = $derived(ttItems.filter((i) => !filter || `${i.id} ${i.beater} ${i.beaterLabel} ${i.place} ${i.tech} ${i.dyn} ${i.note}`.toLowerCase().includes(filter.toLowerCase())));
+	async function copyText(id: string, text: string) { await navigator.clipboard.writeText(text); copied = id; setTimeout(() => (copied = null), 1200); }
+	function playFile(lib: string, id: string, file: string) {
+		if (playing === id) { audio.pause(); playing = null; return; }
+		audio.src = `/lib/${lib}/${file}`;
+		audio.play();
+		playing = id;
+	}
 
 	// Discrete syNo: the multiphonic as its six strongest partials, one sine each, level from amplitude (0–127 → v1–9).
 	const discrete = (it: Mph) => it.partials.slice(0, 6).map((mc, k) => `0s[m ${(mc / 100).toFixed(2).replace(/\.?0+$/, '')}]'${it.duration}v${Math.max(1, Math.round((it.amplitudes[k] / 127) * 9))}`).join('\n');
@@ -168,16 +183,35 @@
 						<td class="n">{l.files}</td>
 						<td class="n">{mb(l.bytes)}</td>
 						<td class="dim">{Object.entries(l.formats).map(([k, v]) => `${v} ${k}`).join(' · ')}</td>
-						<td>{#if l.syno.length}<span class="ok">{l.syno.join(' · ')}</span> {/if}{#if l.kind === 'multiphonics'}<button onclick={() => browse(l.path)}>{open === l.path ? 'cerrar' : 'explorar'}</button>{:else if !l.syno.length}<span class="dim">—</span>{/if}</td>
+						<td>{#if l.syno.length}<span class="ok">{l.syno.join(' · ')}</span> {/if}{#if l.kind === 'multiphonics' || l.kind === 'tamtam'}<button onclick={() => browse(l.path, l.kind as 'multiphonics' | 'tamtam')}>{open === l.path ? 'cerrar' : 'explorar'}</button>{:else if !l.syno.length}<span class="dim">—</span>{/if}</td>
 					</tr>
 					{#if open === l.path}
 						<tr class="browser"><td colspan="8">
-							<input placeholder="filtrar: ob.M322 o una altura (B♭5)" bind:value={filter} />
-							<span class="dim">{shown.length} de {items.length}</span>
-							{#if drawn.size}<label class="dim"><input type="checkbox" bind:checked={onlyDrawn} /> solo dibujados en syNo ({drawn.size})</label>{/if}
-							<div class="mph">
-								{#each shown.slice(0, 400) as it (it.id)}{@render card(l.path, it, drawn.has(local(it.id)))}{/each}
-							</div>
+							{#if openKind === 'tamtam'}
+								<input placeholder="filtrar: bow, edge, ff, superball, brush, soft…" bind:value={filter} />
+								<span class="dim">{ttShown.length} de {ttItems.length}</span>
+								<div class="mph tt-grid">
+									{#each ttShown as it (it.id)}
+										<div class="card tt-card" class:on={playing === it.id}>
+											<button class="play" onclick={() => playFile(l.path, it.id, it.file)} title={`${it.beaterLabel} · ${it.place} · ${it.tech} · ${it.dyn} · ${it.dur}s`}>
+												<b>{it.beaterLabel}</b>
+												<span>{it.place} · {it.tech} · <b>{it.dyn}</b></span>
+												<i>{it.file} · {it.dur}s</i>
+												{#if it.svg}<img src={`/media/tamtam/${it.svg}`} alt={`${it.id} en sco`} loading="lazy" />{/if}
+											</button>
+											<pre class="sco-code">{it.sco}</pre>
+											<button class="copy" onclick={() => copyText(it.id, it.sco)} title={`copiar syNo sco:\n${it.sco}`} aria-label="copiar syNo sco">{copied === it.id ? '✓' : '⧉'}</button>
+										</div>
+									{/each}
+								</div>
+							{:else}
+								<input placeholder="filtrar: ob.M322 o una altura (B♭5)" bind:value={filter} />
+								<span class="dim">{shown.length} de {items.length}</span>
+								{#if drawn.size}<label class="dim"><input type="checkbox" bind:checked={onlyDrawn} /> solo dibujados en syNo ({drawn.size})</label>{/if}
+								<div class="mph">
+									{#each shown.slice(0, 400) as it (it.id)}{@render card(l.path, it, drawn.has(local(it.id)))}{/each}
+								</div>
+							{/if}
 						</td></tr>
 					{/if}
 				{/each}
@@ -273,6 +307,9 @@
 	input { font: inherit; padding: 4px 8px; border: 1px solid var(--border, #ccc); background: transparent; }
 	.browser td { background: rgba(0, 0, 0, 0.02); }
 	.mph { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); align-items: start; gap: 4px; margin-top: 8px; max-height: 420px; overflow: auto; }
+	.tt-grid { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); max-height: 620px; gap: 8px; }
+	.sco-code { margin: 0; padding: 6px 7px; border-top: 1px solid var(--border, #ccc); font: 11px/1.35 ui-monospace, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; background: rgba(0, 0, 0, 0.03); }
+	.card.on .sco-code { background: rgba(255, 255, 255, 0.08); border-top-color: rgba(255, 255, 255, 0.25); }
 	.card { position: relative; display: grid; border: 1px solid var(--border, #ccc); } .card.on { background: var(--text, #111); color: var(--bg, #fff); }
 	.card .play { display: grid; text-align: left; padding: 5px 7px; border: 0; color: inherit; } .card .copy { position: absolute; top: 2px; right: 2px; padding: 0 5px; border: 0; font-size: 14px; color: inherit; opacity: 0.6; } .card .copy:hover { opacity: 1; }
 	.search { width: 100%; max-width: 520px; } .help { display: block; margin: 4px 0 8px; font-size: 11px; } h4 { font-size: 12px; margin: 12px 0 2px; font-weight: 600; }
