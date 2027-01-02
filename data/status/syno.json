@@ -1,7 +1,7 @@
 {
- "generated": "2026-12-21T18:52:53.641Z",
- "commit": "f9ee0a0",
- "date": "2026-12-21",
+ "generated": "2027-01-02T14:37:22.433Z",
+ "commit": "3f3a578",
+ "date": "2027-01-02",
  "chapters": [
   {
    "num": 1,
@@ -9,6 +9,7 @@
    "sections": [
     "syNo in one page",
     "Play the text · shortcuts",
+    "Teach your agent · skills.md",
     "Command shortcuts",
     "Syntax Colors · semantic palette",
     "Context Help · cursor command in the footer",
@@ -33,6 +34,7 @@
     "FM graphs · parallel modulators and frequency skew",
     "GEN functions · reusable shapes and time warping",
     "Named values, calls & suffixes",
+    "Moving resonators · j[] · variables and interpolation",
     "Samples · Strudel repos, aliases and /samples",
     "Sample instruments · piano and choir",
     "Bandoneon · ban · modes, dynamics and unique sounds",
@@ -119,8 +121,7 @@
     "Hybrid systems · Emergent · delay organisms",
     "Hybrid systems · SubFilterSwitch · Trombini",
     "Hybrid systems · Systems · regimes and genealogy",
-    "Hybrid systems · Holographic degeneration · Trombini",
-    "HID · 01 · Sound"
+    "Hybrid systems · Holographic degeneration · Trombini"
    ]
   },
   {
@@ -179,7 +180,11 @@
     "Input · i, channel trim, mic and effects",
     "MIDI IN · live instruments · arp from a note",
     "Input + MIDI · one page for both signal paths",
-    "MIDI IN · sample instruments · ban, piano and full banks"
+    "MIDI IN · sample instruments · ban, piano and full banks",
+    "MIDI IN · modelled violin and piano · vnmodel, pnomodel",
+    "Numeric mapping · z[] · scale any number",
+    "Observing numbers · z_[] · console",
+    "Camera input · cam0 · !camlist · colour mapping"
    ]
   },
   {
@@ -253,6 +258,18 @@
     "Growth visuals · shared node excitations",
     "Perception 16 · Growth excitations"
    ]
+  },
+  {
+   "num": 13,
+   "title": "HID · live control",
+   "sections": [
+    "HID · play the score with your hands",
+    "HID · keys and mouse · key.space · mouse.x",
+    "HID · hands by camera · left, right and every finger",
+    "HID · hands and poses in WORLD · pose[hands]",
+    "HID · trigger grid · Ctrl Q",
+    "HID · 01 · Sound"
+   ]
   }
  ],
  "samples": [
@@ -277,6 +294,14 @@
    "banks": 1
   },
   {
+   "name": "pnomodel",
+   "aliases": [],
+   "catalogue": "04",
+   "folder": "library/orchestral/04-keyboard/piano-model",
+   "base": "model:/piano",
+   "banks": 4
+  },
+  {
    "name": "bandoneon",
    "aliases": [
     "ban"
@@ -295,6 +320,38 @@
    "folder": "library/orchestral/10-vocal/choir",
    "base": "/samples/lib/choir/",
    "banks": 19
+  },
+  {
+   "name": "cbmodel",
+   "aliases": [],
+   "catalogue": "20",
+   "folder": "library/orchestral/20-string/bass-model",
+   "base": "model:/cb/",
+   "banks": 4
+  },
+  {
+   "name": "vcmodel",
+   "aliases": [],
+   "catalogue": "20",
+   "folder": "library/orchestral/20-string/cello-model",
+   "base": "model:/vc/",
+   "banks": 4
+  },
+  {
+   "name": "vamodel",
+   "aliases": [],
+   "catalogue": "20",
+   "folder": "library/orchestral/20-string/viola-model",
+   "base": "model:/va/",
+   "banks": 4
+  },
+  {
+   "name": "vnmodel",
+   "aliases": [],
+   "catalogue": "20",
+   "folder": "library/orchestral/20-string/violin-model",
+   "base": "model:/vn/",
+   "banks": 4
   }
  ],
  "sco": [
@@ -302,7 +359,7 @@
    "lib": "tuba.slide4",
    "name": "4th slide amplified tuba",
    "section": null,
-   "lanes": 9
+   "lanes": 13
   },
   {
    "lib": "bcl",
@@ -343,6 +400,13 @@
    "name": "double bass",
    "short": "Cb.",
    "section": "strings",
+   "lanes": 1
+  },
+  {
+   "lib": "picc",
+   "name": "piccolo",
+   "short": "Picc.",
+   "section": "wind",
    "lanes": 1
   },
   {
@@ -409,6 +473,188 @@
    "lanes": 1
   },
   {
+   "lib": "glock",
+   "name": "glockenspiel",
+   "short": "Glock.",
+   "section": "perc",
+   "lanes": 1
+  },
+  {
+   "lib": "vib",
+   "name": "vibraphone",
+   "short": "Vib.",
+   "section": "perc",
+   "lanes": 1
+  },
+  {
+   "lib": "xyl",
+   "name": "xylophone",
+   "short": "Xyl.",
+   "section": "perc",
+   "lanes": 1
+  },
+  {
+   "lib": "gt",
+   "name": "electric guitar",
+   "short": "E. Gtr.",
+   "section": "",
+   "lanes": 1
+  },
+  {
+   "lib": "sop",
+   "name": "soprano",
+   "short": "S.",
+   "section": null,
+   "lanes": 1
+  },
+  {
+   "lib": "mez",
+   "name": "mezzo-soprano",
+   "short": "Mez.",
+   "section": null,
+   "lanes": 1
+  },
+  {
+   "lib": "alt",
+   "name": "alto",
+   "short": "A.",
+   "section": null,
+   "lanes": 1
+  },
+  {
+   "lib": "ten",
+   "name": "tenor",
+   "short": "T.",
+   "section": null,
+   "lanes": 1
+  },
+  {
+   "lib": "bar",
+   "name": "baritone",
+   "short": "Bar.",
+   "section": null,
+   "lanes": 1
+  },
+  {
+   "lib": "bas",
+   "name": "bass",
+   "short": "B.",
+   "section": null,
+   "lanes": 1
+  },
+  {
+   "lib": "vox",
+   "name": "voice",
+   "short": "V.",
+   "section": null,
+   "lanes": 1
+  },
+  {
+   "lib": "voc",
+   "name": "voice",
+   "short": "V.",
+   "section": null,
+   "lanes": 1
+  },
+  {
+   "lib": "sing",
+   "name": "voice",
+   "short": "V.",
+   "section": null,
+   "lanes": 1
+  },
+  {
+   "lib": "nar",
+   "name": "narrator",
+   "short": "Nar.",
+   "section": null,
+   "lanes": 1
+  },
+  {
+   "lib": "male1",
+   "name": "Chimera male1",
+   "short": "male1",
+   "section": null,
+   "lanes": 1
+  },
+  {
+   "lib": "male2",
+   "name": "Chimera male2",
+   "short": "male2",
+   "section": null,
+   "lanes": 1
+  },
+  {
+   "lib": "female1",
+   "name": "Chimera female1",
+   "short": "female1",
+   "section": null,
+   "lanes": 1
+  },
+  {
+   "lib": "female2",
+   "name": "Chimera female2",
+   "short": "female2",
+   "section": null,
+   "lanes": 1
+  },
+  {
+   "lib": "child",
+   "name": "Chimera child",
+   "short": "child",
+   "section": null,
+   "lanes": 1
+  },
+  {
+   "lib": "choir",
+   "name": "choir",
+   "short": "Choir",
+   "section": null,
+   "lanes": 1
+  },
+  {
+   "lib": "vnModel",
+   "name": "violin",
+   "short": "Vn.",
+   "section": "strings",
+   "lanes": 1
+  },
+  {
+   "lib": "clModel",
+   "name": "clarinet",
+   "short": "Cl.",
+   "section": "wind",
+   "lanes": 1
+  },
+  {
+   "lib": "vaModel",
+   "name": "viola",
+   "short": "Va.",
+   "section": "strings",
+   "lanes": 1
+  },
+  {
+   "lib": "vcModel",
+   "name": "cello",
+   "short": "Vc.",
+   "section": "strings",
+   "lanes": 1
+  },
+  {
+   "lib": "cbModel",
+   "name": "double bass",
+   "short": "Cb.",
+   "section": "strings",
+   "lanes": 1
+  },
+  {
+   "lib": "vnModel.hands",
+   "name": "violin",
+   "short": "Vn.",
+   "section": "strings",
+   "lanes": 2
+  },
+  {
    "lib": "hp",
    "name": "harp",
    "short": "Hp.",
@@ -420,6 +666,125 @@
    "name": "piano",
    "short": "Pno.",
    "section": "keys",
+   "lanes": 2
+  },
+  {
+   "lib": "pnosampler",
+   "name": "piano",
+   "short": "Pno.",
+   "section": "keys",
+   "lanes": 2
+  },
+  {
+   "lib": "timp",
+   "name": "timpani",
+   "short": "Timp.",
+   "section": "perc",
+   "lanes": 1
+  },
+  {
+   "lib": "timpM",
+   "name": "timpani",
+   "short": "Timp.",
+   "section": "perc",
+   "lanes": 1
+  },
+  {
+   "lib": "cym",
+   "name": "suspended cymbal",
+   "short": "Sus. Cym.",
+   "section": "perc",
+   "lanes": 1
+  },
+  {
+   "lib": "cymM",
+   "name": "suspended cymbal",
+   "short": "Sus. Cym.",
+   "section": "perc",
+   "lanes": 1
+  },
+  {
+   "lib": "cym2",
+   "name": "crash cymbals a2",
+   "short": "Cym. a2",
+   "section": "perc",
+   "lanes": 1
+  },
+  {
+   "lib": "cym2M",
+   "name": "crash cymbals a2",
+   "short": "Cym. a2",
+   "section": "perc",
+   "lanes": 1
+  },
+  {
+   "lib": "hihat",
+   "name": "hi-hat",
+   "short": "H.H.",
+   "section": "perc",
+   "lanes": 1
+  },
+  {
+   "lib": "hihatM",
+   "name": "hi-hat",
+   "short": "H.H.",
+   "section": "perc",
+   "lanes": 1
+  },
+  {
+   "lib": "tamtam",
+   "name": "tam-tam",
+   "short": "T.-t.",
+   "section": "perc",
+   "lanes": 1
+  },
+  {
+   "lib": "tamtamM",
+   "name": "tam-tam",
+   "short": "T.-t.",
+   "section": "perc",
+   "lanes": 1
+  },
+  {
+   "lib": "gong",
+   "name": "bossed gong",
+   "short": "Gong",
+   "section": "perc",
+   "lanes": 1
+  },
+  {
+   "lib": "gongM",
+   "name": "bossed gong",
+   "short": "Gong",
+   "section": "perc",
+   "lanes": 1
+  },
+  {
+   "lib": "tigergong",
+   "name": "tiger gong",
+   "short": "T. Gong",
+   "section": "perc",
+   "lanes": 1
+  },
+  {
+   "lib": "tigergongM",
+   "name": "tiger gong",
+   "short": "T. Gong",
+   "section": "perc",
+   "lanes": 1
+  },
+  {
+   "lib": "bowl",
+   "name": "Tibetan singing bowl",
+   "short": "Bowl",
+   "section": "perc",
+   "lanes": 1
+  },
+  {
+   "lib": "bowlM",
+   "name": "Tibetan singing bowl",
+   "short": "Bowl",
+   "section": "perc",
    "lanes": 1
   },
   {
@@ -447,6 +812,20 @@
    "lib": "els",
    "name": "electronics",
    "short": "El.",
+   "section": null,
+   "lanes": 1
+  },
+  {
+   "lib": "femal2",
+   "name": "Chimera female2",
+   "short": "female2",
+   "section": null,
+   "lanes": 1
+  },
+  {
+   "lib": "child1",
+   "name": "Chimera child",
+   "short": "child",
    "section": null,
    "lanes": 1
   }
