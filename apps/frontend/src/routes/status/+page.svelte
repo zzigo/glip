@@ -42,6 +42,49 @@
 	}
 	const local = (id: string) => id.slice(id.indexOf('.') + 1);
 	const ttShown = $derived(ttItems.filter((i) => !filter || `${i.id} ${i.beater} ${i.beaterLabel} ${i.place} ${i.tech} ${i.dyn} ${i.note}`.toLowerCase().includes(filter.toLowerCase())));
+
+	// SCO instruments grouped in orchestral score order.
+	// Each row is an independent instrument/sound; variants & aliases of the same instrument sit side by side.
+	type ScoInst = { lib: string; name: string; short?: string; section: string | null; lanes: number };
+	const SCO_FAMILIES: { id: string; label: string; rows: string[][]; sections?: string[] }[] = [
+		{ id: 'woods', label: 'Maderas', rows: [['picc'], ['fl'], ['ob', 'ob.mph'], ['cl', 'clModel'], ['bcl'], ['bn']], sections: ['wind'] },
+		{ id: 'brass', label: 'Metales', rows: [['hn'], ['tpt'], ['tbn'], ['tba', 'tuba.slide4']], sections: ['brass'] },
+		{ id: 'perc', label: 'Percusión', rows: [['timp', 'timpM'], ['glock'], ['vib'], ['xyl'], ['mar'], ['cym', 'cymM'], ['cym2', 'cym2M'], ['hihat', 'hihatM'], ['tamtam', 'tamtamM'], ['gong', 'gongM'], ['tigergong', 'tigergongM'], ['bowl', 'bowlM'], ['perc']], sections: ['perc'] },
+		{ id: 'keys', label: 'Teclados y pulsados', rows: [['pno', 'pnosampler'], ['hp'], ['gt'], ['ban']], sections: ['keys'] },
+		{ id: 'voices', label: 'Voces', rows: [['sop'], ['mez'], ['alt'], ['ten'], ['bar'], ['bas'], ['choir'], ['vox', 'voc', 'sing'], ['nar'], ['female1'], ['female2', 'femal2'], ['male1'], ['male2'], ['child', 'child1']] },
+		{ id: 'strings', label: 'Cuerdas', rows: [['vn', 'vnModel', 'vnModel.hands'], ['va', 'vaModel'], ['vc', 'vcModel'], ['cb', 'cbModel']], sections: ['strings'] },
+		{ id: 'elec', label: 'Electrónica', rows: [['el', 'els']] },
+	];
+	const scoGroups = $derived.by(() => {
+		const list: ScoInst[] = s.syno?.sco ?? [];
+		const byId = new Map(list.map((x) => [x.lib, x]));
+		const used = new Set<string>();
+		const extras = new Map<string, ScoInst[]>(SCO_FAMILIES.map((f) => [f.id, []]));
+		const other: ScoInst[] = [];
+		const groups = SCO_FAMILIES.map((f) => {
+			const rows: ScoInst[][] = [];
+			for (const r of f.rows) {
+				const found = r.map((id) => byId.get(id)).filter((x): x is ScoInst => !!x);
+				if (found.length) {
+					rows.push(found);
+					for (const x of found) used.add(x.lib);
+				}
+			}
+			return { id: f.id, label: f.label, rows };
+		});
+		for (const x of list) {
+			if (used.has(x.lib)) continue;
+			const bySec = x.section ? SCO_FAMILIES.find((f) => f.sections?.includes(x.section!)) : undefined;
+			if (bySec) extras.get(bySec.id)!.push(x);
+			else other.push(x);
+		}
+		for (const g of groups) {
+			for (const x of extras.get(g.id) ?? []) g.rows.push([x]);
+		}
+		const out = groups.filter((g) => g.rows.length > 0).map((g) => ({ ...g, count: g.rows.reduce((a, r) => a + r.length, 0) }));
+		if (other.length) out.push({ id: 'other', label: 'Otros', rows: other.map((x) => [x]), count: other.length });
+		return out;
+	});
 	async function copyText(id: string, text: string) { await navigator.clipboard.writeText(text); copied = id; setTimeout(() => (copied = null), 1200); }
 	function playFile(lib: string, id: string, file: string) {
 		if (playing === id) { audio.pause(); playing = null; return; }
@@ -240,8 +283,19 @@
 				<div>
 					<h3>Instrumentos de samples</h3>
 					<ul>{#each s.syno.samples as x}<li><code>{x.name}</code> <span class="dim">{x.aliases.join(' ')} · {x.catalogue} · {x.banks} bancos · {x.base}</span></li>{/each}</ul>
-					<h3>Instrumentos de sco</h3>
-					<ul class="inline">{#each s.syno.sco as x}<li title={`${x.name} · ${x.section ?? ''} · ${x.lanes} carriles`}><code>{x.lib}</code></li>{/each}</ul>
+					<h3>Instrumentos de sco <span class="dim">({s.syno.sco.length})</span></h3>
+					<div class="sco-families">
+						{#each scoGroups as g}
+							<div class="sco-fam">
+								<h4>{g.label} <span class="dim">{g.count}</span></h4>
+								<ul class="sco-rows">
+									{#each g.rows as row}
+										<li>{#each row as x, idx}{#if idx > 0}<span class="dim"> · </span>{/if}<code title={`${x.name} · ${x.lanes} ${x.lanes === 1 ? 'carril' : 'carriles'}`}>{x.lib}</code>{/each}</li>
+									{/each}
+								</ul>
+							</div>
+						{/each}
+					</div>
 				</div>
 				<div>
 					<h3>Comandos documentados y probados ({s.syno.chapters.reduce((a: number, c: { sections: string[] }) => a + c.sections.length, 0)})</h3>
@@ -315,7 +369,11 @@
 	.search { width: 100%; max-width: 520px; } .help { display: block; margin: 4px 0 8px; font-size: 11px; } h4 { font-size: 12px; margin: 12px 0 2px; font-weight: 600; }
 	.mph span { font-size: 12px; } .mph img { width: 100%; background: #fff; margin-top: 4px; } .mph i { font-size: 11px; color: var(--text-dim, #777); }
 	.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
-	ul.inline { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; }
+	.sco-families { display: grid; grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); gap: 12px 14px; margin-top: 8px; }
+	.sco-fam { border-top: 1px solid var(--border, #d8d4c6); padding-top: 6px; }
+	.sco-fam h4 { margin: 0 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-dim, #6e6a5e); }
+	.sco-rows { list-style: none; padding: 0; margin: 0; display: grid; gap: 2px; }
+	.sco-rows li { line-height: 1.35; }
 	details ul { margin: 4px 0 8px; font-size: 13px; columns: 2; }
 	.g3 { font-family: 'Glyph3'; font-size: 30px; line-height: 1; }
 	.typed { width: 100%; font-size: 40px; padding: 8px; }
