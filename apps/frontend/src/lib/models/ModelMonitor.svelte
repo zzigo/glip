@@ -4,16 +4,20 @@
 	import { ABOUT, GROUPS, LABELS } from './es';
 	import { localHost, readAccount } from '$lib/account';
 
-	type Kind = 'violin' | 'piano' | 'clarinet' | 'timpani';
+	type Kind = 'violin' | 'piano' | 'clarinet' | 'timpani' | 'bronze';
 	/** The timpani are recordings, as `timp` in a score, or the model, as `timpM`. */
 	type Source = 'sample' | 'model';
 	type Param = { group: string; id: string; label: string; unit: string; min: number; value: number; max: number; about: string };
 	type Matter = Record<string, number>;
 	type Model = { output: AudioNode; noteOn(m: number, v: number): void; noteOff(m: number): void; gesture(n: string, v: number): void; setMatter(m: Matter): void; allOff(): void; dispose(): void };
-	type Engine = { VIOLIN_PARAMS: Param[]; PIANO_PARAMS: Param[]; CLARINET_PARAMS: Param[]; TIMPANI_PARAMS?: Param[]; TIMPANI_BEATERS: string[]; TIMPANI_THINGS: string[]; loadTakes(base: string, init?: RequestInit): Promise<unknown[]>; createRecordedTimpani(ctx: AudioContext, takes: unknown[]): Model; ordinary(p: Param[], c?: Matter): Matter; createLiveModel(ctx: AudioContext, kind: Kind, sources: { worklet: string; worker: () => Worker }, changes?: Matter): Promise<Model> };
+	type Engine = { VIOLIN_PARAMS: Param[]; PIANO_PARAMS: Param[]; CLARINET_PARAMS: Param[]; TIMPANI_PARAMS?: Param[]; BRONZE_PARAMS?: Param[]; TIMPANI_BEATERS: string[]; TIMPANI_THINGS: string[]; BRONZE_FAMILIES?: string[]; BRONZE_TECHS_LIVE?: string[]; loadTakes(base: string, init?: RequestInit): Promise<unknown[]>; createRecordedTimpani(ctx: AudioContext, takes: unknown[]): Model; ordinary(p: Param[], c?: Matter): Matter; createLiveModel(ctx: AudioContext, kind: Kind, sources: { worklet: string; worker: () => Worker }, changes?: Matter): Promise<Model> };
 	type Preset = { model: Kind; name: string; changes: Matter; source?: Source; hand?: Partial<Record<'place' | 'beater' | 'on' | 'dead', number>> };
-	const BASE = '/media/syno-models', STORE = 'glip.models.presets', KINDS: [Kind, string][] = [['violin', 'violín'], ['piano', 'piano'], ['clarinet', 'clarinete'], ['timpani', 'timbales']];
-	const paramsOf = (k: Kind): Param[] => (!engine ? [] : k === 'violin' ? engine.VIOLIN_PARAMS : k === 'piano' ? engine.PIANO_PARAMS : k === 'clarinet' ? engine.CLARINET_PARAMS : engine.TIMPANI_PARAMS) ?? [];
+	const BASE = '/media/syno-models', STORE = 'glip.models.presets', KINDS: [Kind, string][] = [['violin', 'violín'], ['piano', 'piano'], ['clarinet', 'clarinete'], ['timpani', 'timbales'], ['bronze', 'bronce']];
+	const paramsOf = (k: Kind): Param[] => (!engine ? [] : k === 'violin' ? engine.VIOLIN_PARAMS : k === 'piano' ? engine.PIANO_PARAMS : k === 'clarinet' ? engine.CLARINET_PARAMS : k === 'timpani' ? engine.TIMPANI_PARAMS : engine.BRONZE_PARAMS) ?? [];
+	const BRONZE_LABEL: Record<string, string> = { cym: 'platillo', cym2: 'platos a2', hihat: 'hi-hat', tamtam: 'tam-tam', gong: 'gong', tigergong: 'gong tigre', bowl: 'cuenco' };
+	const BRONZE_TECH_LABEL: Record<string, string> = { hit: 'golpe', bow: 'arco', scrape: 'raspado', sizzle: 'sizzle', choke: 'choke', freeze: 'freeze' };
+	const BRONZE_HAND = { family: 0, place: 6, tech: 0, pedal: 1 };
+	let bronze = $state({ ...BRONZE_HAND });
 	// The recordings may be played but not passed on: they stay behind this site's sign-in, same account as syNo.
 	const TAKES = localHost() ? '/local-timpani/' : '/private/samples/timpani/';
 	const BEATER: Record<string, string> = { middle: 'media', soft: 'blanda', hard: 'dura', wood: 'madera', metal: 'metal', hand: 'mano', finger: 'dedo', superball: 'superball', bow: 'arco' }, THING: Record<string, string> = { '': 'nada', triangle: 'triángulo', crotale: 'crótalo', cymbal: 'platillo', bowl: 'cuenco' };
@@ -28,12 +32,12 @@
 	let kind = $state<Kind>('violin'), on = $state(false), starting = $state(false);
 	const special = $derived(kind === 'timpani' && (drum.on > 0 || drum.beater > 2 || drum.place < 5 || drum.place > 8));
 	// Only what differs from the ordinary instrument is kept: that is also what a preset holds.
-	let memory = $state<Record<Kind, [Matter, Matter]>>({ violin: [{}, {}], piano: [{}, {}], clarinet: [{}, {}], timpani: [{}, {}] }), slot = $state<0 | 1>(0);
+	let memory = $state<Record<Kind, [Matter, Matter]>>({ violin: [{}, {}], piano: [{}, {}], clarinet: [{}, {}], timpani: [{}, {}], bronze: [{}, {}] }), slot = $state<0 | 1>(0);
 	const params = $derived(kind === 'timpani' && source === 'sample' ? [] : paramsOf(kind));
 	// syNo writes the violin from 0 to 9, 5 ordinary. Piano and clarinet have no words yet: the same scale is shown so the mapping can be read.
 	const WORDS: Record<string, string> = {weight: 'bowweight', bite: 'bowbite', near: 'bownear', hair: 'bowhair', tremble: 'bowshake', vibrato: 'vib', vibratoRate: 'vibvel', finger: 'finger', pluckPlace: 'pluckpos', stick: 'rosinstick', slide: 'rosinslide', fall: 'rosinfall', twist: 'twistvel', twistKeep: 'twistkeep', twistZ: 'twistz', bridge: 'bridge', open: 'nut', size: 'bodysize', ring: 'bodyring', hill: 'bodyhill', top: 'bodytop'};
 	const wordOf = (p: Param) => kind === 'violin' ? (WORDS[p.id] ?? p.id) : p.id;
-	const heads: Record<Kind, string> = {violin: 'vnmodel', piano: 'pnomodel', clarinet: 'clmodel', timpani: 'timp'};
+	const heads: Record<Kind, string> = {violin: 'vnmodel', piano: 'pnomodel', clarinet: 'clmodel', timpani: 'timp', bronze: 'cymM'};
 	const nine = (p: Param, x: number) => {
 		if (Math.abs(x - p.value) < 1e-9) return 5;
 		const side = (a: number, b: number) => a > 0 && b / a >= 4 ? Math.log(Math.max(x, 1e-12) / a) / Math.log(b / a) : (b === a ? 0 : (x - a) / (b - a));
@@ -101,6 +105,7 @@
 			if (next === 'violin' && moved) for (const [n, v] of Object.entries(hand)) model.gesture(n, v);
 			if (next === 'piano') model.gesture('pedal', pedal ? 1 : 0);
 			if (next === 'timpani') for (const [n, v] of Object.entries(drum)) model.gesture(n, v);
+			if (next === 'bronze') for (const [n, v] of Object.entries(bronze)) model.gesture(n, v);
 			cancelAnimationFrame(frame); draw();
 		} catch (e) { on = false; problem = e instanceof Error ? e.message : 'No se pudo encender el sonido.'; } finally { starting = false; }
 	}
@@ -136,7 +141,7 @@
 		return Object.fromEntries(all.filter((p) => full[p.id] !== p.value).map((p) => [p.id, full[p.id]]));
 	}
 	function read(x: unknown): Preset | null {
-		const p = x as Preset; if (!p || (p.model !== 'violin' && p.model !== 'piano' && p.model !== 'clarinet' && p.model !== 'timpani')) return null;
+		const p = x as Preset; if (!p || (p.model !== 'violin' && p.model !== 'piano' && p.model !== 'clarinet' && p.model !== 'timpani' && p.model !== 'bronze')) return null;
 		return { model: p.model, name: String(p.name ?? '').slice(0, 60), changes: clean(p.model, p.changes), ...(p.model === 'timpani' ? { source: p.source === 'model' ? ('model' as const) : ('sample' as const), hand: Object.fromEntries((['place', 'beater', 'on', 'dead'] as const).filter((n) => Number.isFinite(p.hand?.[n])).map((n) => [n, Number(p.hand![n])])) } : {}) };
 	}
 	const keep = () => { try { localStorage.setItem(STORE, JSON.stringify(presets)); } catch { note = 'Este navegador no deja guardar.'; } };
@@ -317,6 +322,14 @@
 			<div class="row"><label>lugar, del centro al borde <input type="range" min="0" max="9" step="1" value={drum.place} oninput={(e) => strike('place', e.currentTarget.valueAsNumber)} /> <output>{drum.place}</output></label>
 				<label>pedal <input type="range" min="-7" max="7" step="0.05" value={drum.bend} oninput={(e) => strike('bend', e.currentTarget.valueAsNumber)} ondblclick={() => strike('bend', 0)} /> <output>{drum.bend.toFixed(2)}</output></label></div>
 			<p class="dim">Cinco timbales, de re2 a si3. Siguen sonando al soltar la tecla; el superball y el arco paran con ella. Grabaciones: Jack McKenzie, Pianobook.</p>
+		</div>
+	{:else if kind === 'bronze'}
+		<div class="drums">
+			<div class="row"><span>instrumento</span><div class="tabs" role="group" aria-label="familia de bronce">{#each engine?.BRONZE_FAMILIES ?? [] as f, i}<button aria-pressed={bronze.family === i} disabled={starting} onclick={() => { bronze.family = i; model?.gesture('family', i); }}>{BRONZE_LABEL[f] ?? f}</button>{/each}</div></div>
+			<div class="row"><span>técnica</span><div class="tabs" role="group" aria-label="técnica de bronce">{#each engine?.BRONZE_TECHS_LIVE ?? [] as t, i}<button aria-pressed={bronze.tech === i} disabled={starting} onclick={() => { bronze.tech = i; model?.gesture('tech', i); }}>{BRONZE_TECH_LABEL[t] ?? t}</button>{/each}</div></div>
+			<div class="row"><label>lugar (campana → borde) <input type="range" min="0" max="9" step="1" value={bronze.place} oninput={(e) => { bronze.place = e.currentTarget.valueAsNumber; model?.gesture('place', bronze.place); }} /> <output>{bronze.place}</output></label>
+				{#if (engine?.BRONZE_FAMILIES?.[bronze.family]) === 'hihat'}<label>pedal hi-hat <input type="range" min="0" max="1" step="0.02" value={bronze.pedal} oninput={(e) => { bronze.pedal = e.currentTarget.valueAsNumber; model?.gesture('pedal', bronze.pedal); }} /> <output>{bronze.pedal.toFixed(2)}</output></label>{/if}</div>
+			<p class="dim">Siete idiófonos de bronce en un motor modal de filtros fasor con cascada no lineal. En gong, gong tigre y cuenco la tecla afina la fundamental; en arco elige el parcial.</p>
 		</div>
 	{:else if kind === 'clarinet'}<p class="dim">Las teclas son la altura que suena, un tono bajo lo escrito. Una tecla con otra todavía abajo liga y cambia la digitación. El aliento sigue a la fuerza de la tecla.</p>
 	{:else}<p class="dim">Martillo, cuerdas y caída cambian desde la próxima tecla; la tabla armónica, enseguida.</p>{/if}

@@ -11,7 +11,7 @@ const {build} = createRequire(join(repo, 'package.json'))('esbuild');
 const NOTICE = '/*! syNo physical models. The piano is ported from coopiano, Copyright (c) 2026 Peter Cooper, MIT licence: see coopiano-MIT.txt. The clarinet uses the Buffet measurements of Debut, Kergomard and Laloë, 2005. */';
 mkdirSync(out, {recursive: true});
 const common = {bundle: true, minify: true, target: 'es2022', banner: {js: NOTICE}, legalComments: 'none' as const};
-await build({...common, format: 'esm', outfile: join(out, 'live-model.js'), stdin: {contents: `export * from './live-model'; export {ordinary} from './model-params'; export * from './live-timpani-takes'; export {TIMPANI_BEATERS, TIMPANI_THINGS} from './live-voices';`, resolveDir: audio, loader: 'ts'}});
+await build({...common, format: 'esm', outfile: join(out, 'live-model.js'), stdin: {contents: `export * from './live-model'; export {ordinary} from './model-params'; export * from './live-timpani-takes'; export {TIMPANI_BEATERS, TIMPANI_THINGS, BRONZE_FAMILIES, BRONZE_TECHS_LIVE} from './live-voices';`, resolveDir: audio, loader: 'ts'}});
 await build({...common, format: 'iife', outfile: join(out, 'worklet.js'), entryPoints: [join(audio, 'live-model.worklet.ts')]});
 await build({...common, format: 'iife', outfile: join(out, 'worker.js'), entryPoints: [join(audio, 'live-model-worker.ts')]});
 copyFileSync(join(repo, 'public/licenses/coopiano-MIT.txt'), join(out, 'coopiano-MIT.txt'));
